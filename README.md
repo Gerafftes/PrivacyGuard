@@ -1,8 +1,10 @@
-# PrivacyGuard Preview
+# PrivacyGuard
 
-PrivacyGuard helps fill forms and redact personal data from pasted text in a local browser. This Apple Silicon preview uses the S1 Q4_K_M model.
+PrivacyGuard runs a local browser app for redacting text PDFs and filling AcroForms. Review changes in the browser and download a verified PDF. Codex and Claude Code can start jobs by document ID over MCP.
 
-## Install on macOS 14 or newer
+## Install on an Apple Silicon Mac
+
+Requires Homebrew and macOS 14 or later.
 
 ```sh
 brew install --cask gerafftes/privacyguard/privacyguard
@@ -10,8 +12,14 @@ privacyguard setup
 privacyguard start
 ```
 
-Setup downloads and verifies the model files once. Open the loopback URL printed by `privacyguard start` to use the preview. The model runs locally on the CPU using Homebrew’s llama.cpp. The supplied form and rental-agreement examples use synthetic data. See the [installed preview offline checks](OFFLINE-TEST.md).
+For MCP, install the client first and use `privacyguard setup codex` or `privacyguard setup claude` in place of the plain setup command. Setup downloads and verifies the S1 model once, about 1.27 GB. Start prints the local browser URL and the path to its login code. Keep that terminal running while using the app. You can stop it with Ctrl+C.
 
-[Preview downloads and checksums](https://github.com/Gerafftes/homebrew-privacyguard/releases/tag/v0.1.0-preview.1)
+## Run a job
 
-The model derives from [Qwen3.5-2B](https://huggingface.co/Qwen/Qwen3.5-2B) under Apache 2.0. The runtime is provided by the [Homebrew llama.cpp package](https://formulae.brew.sh/formula/llama.cpp).
+1. Open **PDF & AcroForm** in the browser. Import a text PDF and register it for local inference. You can also select one of the bundled synthetic examples under **Documents**.
+2. Start the job in the browser, or give Codex or Claude Code the **Document ID** shown under **Documents** and ask it to use the PrivacyGuard tool. The MCP response contains the job ID and status.
+3. Refresh **Jobs** in the browser, open the matching job and review any proposed changes. Download the verified PDF when it is ready.
+
+[Release archive, SHA-256 and AGPL corresponding source](https://github.com/Gerafftes/homebrew-privacyguard/releases/tag/v0.1.0)
+
+The release bundles [llama.cpp b11669](https://github.com/ggml-org/llama.cpp/releases/tag/b11669). The S1 model derives from [Qwen3.5-2B](https://huggingface.co/Qwen/Qwen3.5-2B) under Apache 2.0. Documents and model inference stay local. The [earlier text preview checks](OFFLINE-TEST.md) cover the separate 0.1.0 preview.
