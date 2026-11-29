@@ -167,6 +167,15 @@ jobs:
                   status, script = request(origin + module[1].decode())
                   assert status == 200 and script
 
+                  chrome = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+                  dom = subprocess.check_output(
+                      [chrome, "--headless", "--no-first-run", "--disable-gpu",
+                       "--disable-background-networking", f"--user-data-dir={root / 'chrome'}",
+                       "--virtual-time-budget=5000", "--dump-dom", origin],
+                      timeout=45, stderr=subprocess.PIPE,
+                  )
+                  assert b'id="local-code"' in dom, "Chromium did not render the browser app"
+
                   url = origin + "/api"
                   account = {"origin": origin}
                   status, _ = request(url, {"op": "documents"}, **account)

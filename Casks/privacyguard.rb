@@ -1,6 +1,6 @@
 cask "privacyguard" do
   version "0.1.0"
-  sha256 "cacaf5b9a0d5b5cb4ff1a300a3223622169cff4f05370ea606fc04bb516e886c"
+  sha256 "a8a35c2ac6d2d8486f289da85a7a81ea042785647c46b07fd03d4df35b7bff06"
 
   url "https://github.com/Gerafftes/homebrew-privacyguard/releases/download/v#{version}/privacyguard-0.1.0-macos-arm64.tar.gz"
   name "PrivacyGuard"
