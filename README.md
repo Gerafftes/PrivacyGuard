@@ -107,4 +107,4 @@ The S1 import passed with a new synthetic text PDF and an AcroForm. The tests ch
 
 ### Pending checks
 
-The full-model GGUF still needs acceptance testing. So do the iPhone test in airplane mode and MCP under a standard Windows account. The Aikido scan needs the local scanner. [Project tracker](docs/tracker.html) · [App and Aikido](https://github.com/Gerafftes/PrivacyGuard/issues/1)
+The full-model GGUF still needs acceptance testing. So do the iPhone test in airplane mode and MCP under a standard Windows account. The Aikido scan needs the local scanner. [App and Aikido](https://github.com/Gerafftes/PrivacyGuard/issues/1)

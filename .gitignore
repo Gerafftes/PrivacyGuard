@@ -31,6 +31,9 @@ scan-results/
 __pycache__/
 node_modules/
 
+# Local project tracker
+/docs/tracker.html
+
 # Local PDF app packages and test fixtures
 /apps/pdf-app/target/
 /apps/pdf-app/dist/

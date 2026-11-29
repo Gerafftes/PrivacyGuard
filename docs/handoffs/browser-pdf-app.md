@@ -31,7 +31,7 @@ PrivacyGuard hat zwei Zugänge zu demselben lokalen Backend. Codex und Claude Co
 | **Person 2** | Browser-App, Text-PDF- und AcroForm-Adapter, Browser- und iPhone-Tests, Aikido | Vorhandenen PoC lesen und wiederverwendbare Ansichten übernehmen. Browser-App und PDF-Adapter liegen unter `apps/pdf-app/`. |
 | **Person 1** | Gemeinsamer Auftragsdienst, Tresorregeln, Rust-Vertragsprüfung, MCP und Modell | `backend/` im PrivacyGuard-Checkout ist als Arbeitsbereich vorgeschlagen. Person 1 bindet den PDF-Adapter über die vereinbarte Schnittstelle ein. |
 
-Die Arbeitsaufträge für beide Personen beschreiben die Zuständigkeiten. Die ältere App-Übergabe bleibt als Anleitung für den Aikido-Scan verwendbar. [Arbeitsauftrag für Person 1](backend-model-mcp.md) · [Globaler Tracker](../tracker.html) · [Aikido-Anleitung](../guides/aikido-scan.md#2-aikido-lokal-starten--etwa-20-minuten-mit-workspace-zugang)
+Die Arbeitsaufträge für beide Personen beschreiben die Zuständigkeiten. Die ältere App-Übergabe bleibt als Anleitung für den Aikido-Scan verwendbar. [Arbeitsauftrag für Person 1](backend-model-mcp.md) · [Aikido-Anleitung](../guides/aikido-scan.md#2-aikido-lokal-starten--etwa-20-minuten-mit-workspace-zugang)
 
 ## Parallel starten
 
