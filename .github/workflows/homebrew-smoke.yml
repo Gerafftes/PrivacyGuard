@@ -1,0 +1,301 @@
+name: PrivacyGuard Homebrew installation
+
+'on':
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Formula version including any Homebrew revision
+        required: true
+        type: string
+      delivery:
+        description: Build a bottle, install a published bottle, or upgrade from the former tap
+        type: choice
+        options: [build, pour, migrate]
+        default: build
+
+permissions:
+  contents: read
+
+jobs:
+  clean-install:
+    runs-on: macos-15
+    timeout-minutes: 30
+    env:
+      TAP: gerafftes/privacyguard
+      TAP_URL: https://github.com/Gerafftes/PrivacyGuard.git
+      FORMULA: gerafftes/privacyguard/privacyguard
+      EXPECTED_VERSION: ${{ inputs.version }}
+      DELIVERY: ${{ inputs.delivery }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check clean Apple Silicon runner
+        run: |
+          [[ "$EXPECTED_VERSION" =~ ^[0-9][0-9A-Za-z.-]*(_[0-9]+)?$ ]]
+          test "$(uname -m)" = arm64
+          sw_vers
+          brew --version
+          spctl --status 2>&1 | grep -Fx 'assessments enabled'
+          if command -v privacyguard || command -v privacyguard-pdf-rc ||
+             test -e "$(brew --caskroom)/privacyguard" ||
+             test -e "$(brew --cellar)/privacyguard" ||
+             test -e "$HOME/.local/share/privacyguard"; then
+            echo "PrivacyGuard or its default cache already exists." >&2
+            exit 1
+          fi
+      - name: Check out the formula for the build
+        if: inputs.delivery == 'build'
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Tap the formula being tested
+        if: inputs.delivery == 'build'
+        run: |
+          git switch -c formula-under-test
+          brew tap "$TAP" "file://$GITHUB_WORKSPACE"
+          brew trust --formula "$FORMULA"
+      - name: Tap the published formula
+        if: inputs.delivery == 'pour'
+        run: brew tap "$TAP" "$TAP_URL"
+      - name: Build or install the formula
+        if: inputs.delivery != 'migrate'
+        run: |
+          if [[ "$DELIVERY" = build ]]; then
+            brew install --formula --build-bottle "$FORMULA"
+          else
+            brew install --formula "$FORMULA"
+          fi
+      - name: Upgrade an installation from the former tap
+        if: inputs.delivery == 'migrate'
+        run: |
+          brew install --formula "$FORMULA"
+          test "$(brew list --formula --versions privacyguard)" = 'privacyguard 0.1.0'
+          tap_path="$(brew --repository "$TAP")"
+          legacy_head="$(git -C "$tap_path" rev-parse HEAD)"
+          git -C "$tap_path" remote get-url origin | grep -Eq '/homebrew-privacyguard(\.git)?$'
+
+          brew tap --custom-remote "$TAP" "$TAP_URL"
+          brew update
+          test "$(git -C "$tap_path" remote get-url origin)" = "$TAP_URL"
+          test "$(git -C "$tap_path" rev-parse HEAD)" = "$(git -C "$tap_path" rev-parse origin/main)"
+          test "$(git -C "$tap_path" rev-parse HEAD)" != "$legacy_head"
+          git -C "$tap_path" merge-base --is-ancestor "$legacy_head" HEAD
+
+          brew upgrade --formula "$FORMULA"
+      - name: Verify the installed formula
+        run: |
+          prefix="$(cd "$(brew --prefix "$FORMULA")" && pwd -P)"
+          test "${prefix##*/}" = "$EXPECTED_VERSION"
+          if [[ "$DELIVERY" != build ]]; then
+            grep -Eq '"poured_from_bottle"[[:space:]]*:[[:space:]]*true' "$prefix/INSTALL_RECEIPT.json"
+          fi
+          brew test "$FORMULA"
+          bundle="$prefix/libexec"
+          jq -e --arg releases "${TAP_URL%.git}/releases/download/" \
+            'all(.files[]; .url | startswith($releases))' "$bundle/model-manifest.json"
+          for binary in "$bundle"/bin/privacyguard* "$bundle"/product/runtime/llama-server; do
+            test -x "$binary"
+            if xattr -p com.apple.quarantine "$binary" >/dev/null 2>&1; then
+              echo "Unexpected quarantine attribute on $binary." >&2
+              exit 1
+            fi
+          done
+          spctl --status 2>&1 | grep -Fx 'assessments enabled'
+      - name: Install the Codex CLI for the registration check
+        run: |
+          work="$RUNNER_TEMP/pg-codex-test"
+          mkdir "$work"
+          curl -fsSL --retry 2 https://github.com/openai/codex/releases/download/rust-v0.145.0/codex-aarch64-apple-darwin.tar.gz -o "$work/codex.tar.gz"
+          printf '%s  %s\n' '072a30a65f05666735889ef0f60b56db186adbdde9d5c5cc1a64be0b598530fe' "$work/codex.tar.gz" | shasum -a 256 -c
+          tar -xzf "$work/codex.tar.gz" -C "$work"
+          mv "$work/codex-aarch64-apple-darwin" "$work/codex"
+          printf '%s\n' "$work" >> "$GITHUB_PATH"
+      - name: Download pinned model and exercise browser and stdio MCP
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          import shutil
+          import subprocess
+          import tempfile
+          import time
+          from pathlib import Path
+          from urllib.error import HTTPError
+          from urllib.request import ProxyHandler, Request, build_opener
+          from uuid import UUID
+
+          http = build_opener(ProxyHandler({}))
+
+          def request(url, payload=None, *, origin=None, bearer=None):
+              headers = {}
+              if payload is not None:
+                  headers = {"Content-Type": "application/json", "Origin": origin}
+              if bearer is not None:
+                  headers["Authorization"] = "Bearer " + bearer
+              body = json.dumps(payload).encode() if payload is not None else None
+              try:
+                  with http.open(Request(url, data=body, headers=headers), timeout=10) as response:
+                      return response.status, response.read()
+              except HTTPError as error:
+                  with error:
+                      return error.code, error.read()
+
+          def result(url, payload=None, **kwargs):
+              status, body = request(url, payload, **kwargs)
+              assert status == 200, f"{url}: HTTP {status}"
+              message = json.loads(body)
+              if payload is None:
+                  return message
+              assert message["ok"] is True, f"{url}: API operation failed"
+              return message["result"]
+
+          def mcp(env, *calls):
+              messages = [
+                  {"id": 1, "method": "initialize", "params": {
+                      "protocolVersion": "2025-06-18",
+                      "capabilities": {},
+                      "clientInfo": {"name": "homebrew-smoke", "version": "1"},
+                  }},
+                  {"method": "notifications/initialized"},
+                  *({"id": number, "method": method, "params": params}
+                    for number, (method, params) in enumerate(calls, 2)),
+              ]
+              process = subprocess.run(
+                  ["privacyguard", "mcp"], env=env, check=True, timeout=20,
+                  input="".join(json.dumps({"jsonrpc": "2.0", **msg}) + "\n" for msg in messages),
+                  stdout=subprocess.PIPE, text=True,
+              )
+              replies = [json.loads(line) for line in process.stdout.splitlines()]
+              assert [reply["id"] for reply in replies] == list(range(1, len(calls) + 2)), replies
+              assert replies[0]["result"]["protocolVersion"] == "2025-06-18"
+              return [reply["result"] for reply in replies[1:]]
+
+          def summary(reply):
+              assert not reply.get("isError"), reply
+              entry = json.loads(reply["content"][0]["text"])
+              UUID(entry["job_id"])
+              return entry
+
+          with tempfile.TemporaryDirectory(prefix="pg-smoke.", dir="/tmp") as folder:
+              root = Path(folder).resolve()
+              cache = root / "model-cache"
+              assert not cache.exists()
+              env = {
+                  **os.environ,
+                  "PRIVACYGUARD_DATA_DIR": str(cache),
+                  "PRIVACYGUARD_RUNTIME_PARENT": str(root),
+                  "PRIVACYGUARD_MODEL_PORT": "19766",
+                  "PRIVACYGUARD_MCP_PORT": "18767",
+              }
+              subprocess.run(["privacyguard", "setup", "codex"], env=env, check=True, timeout=420)
+              registered = json.loads(subprocess.check_output(
+                  ["codex", "mcp", "get", "--json", "privacyguard-release"], text=True, timeout=20
+              ))
+              assert registered["transport"]["command"] == shutil.which("privacyguard")
+              assert registered["transport"]["args"] == ["mcp"]
+              print("The installed setup command registered the MCP wrapper in Codex.", flush=True)
+              model, = cache.rglob("model.gguf")
+              assert model.stat().st_size > 1_000_000_000
+              for name in ("system-prompt.txt", "chat-template.jinja"):
+                  assert model.with_name(name).stat().st_size > 0
+              print("Pinned model downloaded into an empty cache.", flush=True)
+
+              launch_log = root / "startup.log"
+              with launch_log.open("w") as log:
+                  app = subprocess.Popen(["privacyguard", "start"], env=env, stdout=log)
+              try:
+                  for _ in range(120):
+                      lines = launch_log.read_text().splitlines()
+                      origin = next((line for line in lines if re.fullmatch(r"http://127\.0\.0\.1:\d+", line)), None)
+                      token_path = next((
+                          line.split(" ", 1)[1] for line in lines if line.startswith("Zugangscode-Datei ")
+                      ), None)
+                      if origin and token_path:
+                          break
+                      assert app.poll() is None, f"privacyguard start returned {app.returncode}"
+                      time.sleep(1)
+                  else:
+                      raise AssertionError("Browser and login code file never appeared")
+
+                  token_file = Path(token_path).resolve()
+                  assert token_file.is_relative_to(root) and token_file.is_file()
+                  model_info = result("http://127.0.0.1:19766/props")
+                  assert Path(model_info["model_path"]).resolve() == model.resolve()
+
+                  status, index = request(origin + "/")
+                  assert status == 200 and b"<title>PrivacyGuard</title>" in index
+                  module = re.search(rb'src="(/assets/[A-Za-z0-9_.-]+\.js)"', index)
+                  assert module, "Missing workspace JavaScript module"
+                  status, script = request(origin + module[1].decode())
+                  assert status == 200 and script
+
+                  chrome = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+                  dom = subprocess.check_output(
+                      [chrome, "--headless", "--no-first-run", "--disable-gpu",
+                       "--disable-background-networking", f"--user-data-dir={root / 'chrome'}",
+                       "--virtual-time-budget=5000", "--dump-dom", origin],
+                      timeout=45, stderr=subprocess.PIPE,
+                  )
+                  assert b'id="local-code"' in dom, "Chromium did not render the browser app"
+
+                  url = origin + "/api"
+                  account = {"origin": origin}
+                  status, _ = request(url, {"op": "documents"}, **account)
+                  assert status == 401
+                  login = result(origin + "/login", {"token": token_file.read_text().strip()}, **account)
+                  account["bearer"] = login["token"]
+                  documents = result(url, {"op": "documents"}, **account)
+                  fixture, = (doc for doc in documents if doc["mode"] == "redact" and doc["label"].endswith("D2-36"))
+                  document_id = fixture["document_id"]
+                  UUID(document_id)
+                  print("Installed browser assets, local login and fixture listing passed.", flush=True)
+
+                  listing, started = mcp(
+                      env,
+                      ("tools/list", {}),
+                      ("tools/call", {"name": "redact_document", "arguments": {"document_id": document_id}}),
+                  )
+                  assert {tool["name"] for tool in listing["tools"]} >= {"redact_document", "get_job_status"}
+                  job = summary(started)
+                  for _ in range(20):
+                      if job["status"] == "completed":
+                          break
+                      assert job["status"] in {"queued", "running"}, job
+                      time.sleep(0.5)
+                      current, = mcp(env, ("tools/call", {
+                          "name": "get_job_status", "arguments": {"job_id": job["job_id"]},
+                      }))
+                      job = summary(current)
+                  assert job["status"] == "completed", job
+                  status, pdf = request(origin + "/pdf", {"job_id": job["job_id"]}, **account)
+                  assert status == 200 and pdf.startswith(b"%PDF-"), f"PDF export returned HTTP {status}"
+                  print("Installed stdio MCP completed synthetic redaction and browser PDF export passed.", flush=True)
+              finally:
+                  if app.poll() is None:
+                      app.terminate()
+                      try:
+                          app.wait(timeout=15)
+                      except subprocess.TimeoutExpired:
+                          app.kill()
+                          app.wait()
+          PY
+      - name: Confirm Gatekeeper remains active
+        if: always()
+        run: spctl --status 2>&1 | grep -Fx 'assessments enabled'
+      - name: Package the verified build as a Homebrew bottle
+        if: inputs.delivery == 'build'
+        run: |
+          mkdir "$RUNNER_TEMP/privacyguard-bottle"
+          cd "$RUNNER_TEMP/privacyguard-bottle"
+          brew bottle --json --no-rebuild \
+            --root-url "${TAP_URL%.git}/releases/download/v${EXPECTED_VERSION%%_*}" \
+            "$FORMULA" | tee bottle.txt
+      - name: Store the verified bottle
+        if: inputs.delivery == 'build'
+        uses: actions/upload-artifact@v4
+        with:
+          name: privacyguard-bottle
+          path: ${{ runner.temp }}/privacyguard-bottle
+          if-no-files-found: error
