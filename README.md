@@ -10,7 +10,7 @@ privacyguard setup
 privacyguard start
 ```
 
-Setup downloads and verifies the model files once. Open the loopback URL printed by `privacyguard start` to use the preview. The model runs locally on the CPU using Homebrew’s llama.cpp. The supplied form and rental-agreement examples use synthetic data.
+Setup downloads and verifies the model files once. Open the loopback URL printed by `privacyguard start` to use the preview. The model runs locally on the CPU using Homebrew’s llama.cpp. The supplied form and rental-agreement examples use synthetic data. See the [installed preview offline checks](OFFLINE-TEST.md).
 
 [Preview downloads and checksums](https://github.com/Gerafftes/homebrew-privacyguard/releases/tag/v0.1.0-preview.1)
 
