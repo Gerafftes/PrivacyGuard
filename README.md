@@ -6,6 +6,8 @@ PrivacyGuard redacts personal data from text and PDFs. It fills PDF forms with v
 [![Codex and Claude Code via MCP](https://img.shields.io/badge/MCP-Codex%20%2B%20Claude%20Code-3158A0)](#codex-and-claude-code)
 [![S1 GGUF model](https://img.shields.io/badge/Model-S1%20GGUF-6554A4)](#models)
 
+[Workflow diagram](docs/demo/README.md)
+
 ## Getting started
 
 ### Offline text demo
