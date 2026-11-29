@@ -18,31 +18,31 @@
 
 ### Homebrew installation
 
-Use an Apple Silicon Mac with macOS 14 or later and [Homebrew](https://brew.sh/). This preview runs the earlier browser text demo.
+Use an Apple Silicon Mac with macOS 14 or later and [Homebrew](https://brew.sh/).
 
-1. Install the preview.
+1. Install PrivacyGuard.
 
    ```sh
    brew install --cask gerafftes/privacyguard/privacyguard
    ```
 
-2. Download and verify the S1 model (about 1.3 GB).
+2. Download and verify S1 (about 1.27 GB).
 
    ```sh
    privacyguard setup
    ```
 
-3. Start PrivacyGuard.
+   For MCP, install the client first and use `privacyguard setup codex` or `privacyguard setup claude` instead.
+
+3. Start the local browser app and MCP service.
 
    ```sh
    privacyguard start
    ```
 
-4. Open the local URL printed in Terminal. Try the example form or rental agreement.
+4. Open the printed local URL and use the login code from the file named in Terminal. Start with the bundled synthetic examples or import a PDF. For an MCP job, use the document ID shown under **Documents**.
 
-The installed preview passed both synthetic offline cases. For PDF import and MCP, see the [local PDF app](apps/pdf-app/README.md).
-
-[Preview release](https://github.com/Gerafftes/homebrew-privacyguard/releases/tag/v0.1.0-preview.1) · [Offline test report](https://github.com/Gerafftes/homebrew-privacyguard/blob/main/OFFLINE-TEST.md)
+[macOS release, checksums and corresponding source](https://github.com/Gerafftes/homebrew-privacyguard/releases/tag/v0.1.0) · [Homebrew usage guide](https://github.com/Gerafftes/homebrew-privacyguard#readme)
 
 ### Windows installation (WSL2)
 
