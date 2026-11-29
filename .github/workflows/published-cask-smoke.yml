@@ -127,7 +127,7 @@ jobs:
               }
               subprocess.run(["privacyguard", "setup", "codex"], env=env, check=True, timeout=420)
               registered = json.loads(subprocess.check_output(
-                  ["codex", "mcp", "get", "--json", "privacyguard"], text=True, timeout=20
+                  ["codex", "mcp", "get", "--json", "privacyguard-release"], text=True, timeout=20
               ))
               assert registered["transport"]["command"] == shutil.which("privacyguard")
               assert registered["transport"]["args"] == ["mcp"]
