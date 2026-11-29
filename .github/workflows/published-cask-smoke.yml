@@ -44,6 +44,8 @@ jobs:
       - name: Check out the formula for the build
         if: inputs.delivery == 'build'
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Tap the formula being tested
         if: inputs.delivery == 'build'
         run: |
@@ -54,7 +56,7 @@ jobs:
         run: |
           [[ "$EXPECTED_VERSION" =~ ^[0-9][0-9A-Za-z.-]*$ ]]
           if [[ "$DELIVERY" = build ]]; then
-            brew install --formula --build-from-source --build-bottle "$FORMULA"
+            brew install --formula --build-bottle "$FORMULA"
           else
             brew install --formula "$FORMULA"
             grep -Eq '"poured_from_bottle"[[:space:]]*:[[:space:]]*true' "$(brew --prefix "$FORMULA")/INSTALL_RECEIPT.json"
