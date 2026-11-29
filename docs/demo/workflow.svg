@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1380" height="1346" viewBox="0 0 1380 1346" role="img" aria-labelledby="title description">
+  <title id="title">PrivacyGuard workflow</title>
+  <desc id="description">Codex or Claude Code and the standalone browser app both start jobs on the same local backend. The backend requests approvals in the browser when needed and lets you view or export the result locally. MCP receives only the job ID and status.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 12" markerWidth="8" markerHeight="10" refX="9" refY="6" orient="auto">
+      <path d="M2 1 L8 6 L2 11" fill="none" stroke="#a0a0a0" stroke-width="1.2"/>
+    </marker>
+  </defs>
+  <style>
+    .node { fill: #041e35; stroke: #263848; stroke-width: 2; }
+    .pill { fill: #121212; stroke: #78ace1; stroke-width: 2; }
+    .flow { fill: none; stroke: #a0a0a0; stroke-width: 2; marker-end: url(#arrow); }
+    text { fill: #83baf0; font-family: Arial, Helvetica, sans-serif; font-size: 28px; font-weight: 700; text-anchor: middle; }
+    .edge-label { font-size: 25px; }
+    .device-label { fill: #f3f4f5; font-weight: 600; }
+  </style>
+
+  <rect width="1380" height="1346" fill="#121212"/>
+  <rect x="297" y="396" width="845" height="879" fill="#191919" stroke="#2b2b2b" stroke-width="2"/>
+  <text class="device-label" x="719" y="425">On your device</text>
+
+  <g>
+    <path class="flow" d="M636 145 V326 Q636 342 652 342 H1069 Q1084 342 1084 357 V746 Q1084 761 1069 761 H681 Q665 761 665 777 V807"/>
+    <path class="flow" d="M1116 145 V776 Q1116 791 1101 791 H779 Q764 791 764 806 V815"/>
+    <path class="flow" d="M467 821 V604"/>
+    <path class="flow" d="M602 589 V605 Q602 620 617 620 H833 Q849 620 849 636 V716 Q849 731 834 731 H581 Q566 731 566 746 V807"/>
+    <path class="flow" d="M698 950 V965 Q698 981 714 981 H811 Q827 981 827 997 V1108"/>
+    <path class="flow" stroke-dasharray="5 3" d="M533 950 V1314 Q533 1330 517 1330 H226 Q210 1330 210 1314 V201 Q210 185 226 185 H470 Q485 185 485 170 V155"/>
+  </g>
+
+  <g>
+    <rect class="node" x="333" y="16" width="455" height="129" rx="32"/>
+    <text x="560" y="76">Option 1 · Codex or<tspan x="560" dy="31">Claude Code</tspan></text>
+
+    <rect class="node" x="868" y="16" width="496" height="129" rx="32"/>
+    <text x="1116" y="76">Option 2 · Standalone<tspan x="1116" dy="31">browser app</tspan></text>
+
+    <rect class="node" x="332" y="460" width="406" height="129" rx="32"/>
+    <text x="535" y="520">Approve each field<tspan x="535" dy="31">in the browser app</tspan></text>
+
+    <rect class="node" x="368" y="821" width="496" height="129" rx="32"/>
+    <text x="616" y="881">Shared backend<tspan x="616" dy="31">Redact a PDF or fill a form</tspan></text>
+
+    <rect class="node" x="565" y="1122" width="524" height="129" rx="32"/>
+    <text x="827" y="1182">View or export the<tspan x="827" dy="31">result locally</tspan></text>
+  </g>
+
+  <g class="edge-labels">
+    <rect class="pill" x="16" y="237" width="390" height="52" rx="26"/>
+    <text class="edge-label" x="211" y="272">Only the job ID and status</text>
+
+    <rect class="pill" x="445" y="225" width="381" height="77" rx="26"/>
+    <text class="edge-label" x="636" y="258">MCP job with an opaque<tspan x="636" dy="29">document ID</tspan></text>
+
+    <rect class="pill" x="920" y="225" width="392" height="77" rx="26"/>
+    <text class="edge-label" x="1116" y="258">Choose a local document<tspan x="1116" dy="29">and start a job</tspan></text>
+
+    <rect class="pill" x="320" y="649" width="294" height="52" rx="26"/>
+    <text class="edge-label" x="467" y="684">If approval is required</text>
+
+    <rect class="pill" x="643" y="649" width="412" height="52" rx="26"/>
+    <text class="edge-label" x="849" y="684">Approve or skip</text>
+
+    <rect class="pill" x="718" y="1010" width="218" height="52" rx="26"/>
+    <text class="edge-label" x="827" y="1045">Job complete</text>
+  </g>
+</svg>
