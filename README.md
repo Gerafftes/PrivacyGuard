@@ -38,6 +38,30 @@ The installed preview passed both synthetic offline cases. For PDF import and MC
 
 [Preview release](https://github.com/Gerafftes/homebrew-privacyguard/releases/tag/v0.1.0-preview.1) · [Offline test report](https://github.com/Gerafftes/homebrew-privacyguard/blob/main/OFFLINE-TEST.md)
 
+### Windows installation (WSL2)
+
+Use Windows 11 x64 with Ubuntu 24.04 on WSL2. You need access to this private GitHub repository.
+
+1. Download `privacyguard-windows-wsl2-test.zip` and `SHA256SUMS`. In Ubuntu, run `cd ~ && explorer.exe .` and copy both files into the folder that opens. [Windows test release](https://github.com/Gerafftes/PrivacyGuard/releases/tag/windows-wsl2-test.1)
+
+2. In Ubuntu, install the dependencies and verify the ZIP before extracting it.
+
+   ```bash
+   cd ~
+   sudo apt update && sudo apt install unzip curl libgomp1
+   sha256sum -c SHA256SUMS && unzip privacyguard-windows-wsl2-test.zip
+   ```
+
+3. Start PrivacyGuard from the extracted folder. Leave this terminal open.
+
+   ```bash
+   cd ~/privacyguard-windows-wsl2-test && bash start-test.sh
+   ```
+
+4. Open the printed URL in your Windows browser. In a second Ubuntu terminal, use `cat` to read the login code from the file listed after `Zugangscode-Datei`. Enter the code in the browser.
+
+[Full Windows setup, including WSL2 and optional S1](https://github.com/Gerafftes/PrivacyGuard/releases/download/windows-wsl2-test.1/WINDOWS-SETUP.md)
+
 ## Browser and MCP
 
 ### Review and export
