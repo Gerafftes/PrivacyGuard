@@ -4,15 +4,19 @@ PrivacyGuard runs a local browser app for redacting text PDFs and filling AcroFo
 
 ## Install on an Apple Silicon Mac
 
-Requires Homebrew and macOS 14 or later.
+Requires Homebrew 7 or later on an Apple Silicon Mac. The Homebrew bottle is built from the published sources and includes the pinned inference runtime. Compatible Macs install that bottle directly.
 
 ```sh
-brew install --cask gerafftes/privacyguard/privacyguard
+brew install --formula gerafftes/privacyguard/privacyguard
 privacyguard setup
 privacyguard start
 ```
 
 For MCP, install the client first and use `privacyguard setup codex` or `privacyguard setup claude` in place of the plain setup command. Setup downloads and verifies the S1 model once, about 1.27 GB. Start prints the local browser URL and the path to its login code. Keep that terminal running while using the app. You can stop it with Ctrl+C.
+
+## Switch from the previous cask
+
+Run `brew uninstall --cask privacyguard` before installing the formula. The formula uses the same command, model cache and MCP server name.
 
 ## Run a job
 

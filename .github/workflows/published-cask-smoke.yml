@@ -1,22 +1,29 @@
-name: PrivacyGuard published cask smoke
+name: PrivacyGuard Homebrew installation
 
 'on':
   workflow_dispatch:
     inputs:
       version:
-        description: Published cask version to test
+        description: Published formula version to test
         required: true
         type: string
+      delivery:
+        description: Build a bottle or verify a published bottle
+        type: choice
+        options: [build, pour]
+        default: build
 
-permissions: {}
+permissions:
+  contents: read
 
 jobs:
   clean-install:
     runs-on: macos-15
-    timeout-minutes: 15
+    timeout-minutes: 30
     env:
-      CASK: gerafftes/privacyguard/privacyguard
+      FORMULA: gerafftes/privacyguard/privacyguard
       EXPECTED_VERSION: ${{ inputs.version }}
+      DELIVERY: ${{ inputs.delivery }}
     defaults:
       run:
         shell: bash
@@ -26,6 +33,7 @@ jobs:
           test "$(uname -m)" = arm64
           sw_vers
           brew --version
+          spctl --status 2>&1 | grep -Fx 'assessments enabled'
           if command -v privacyguard || command -v privacyguard-pdf-rc ||
              test -e "$(brew --caskroom)/privacyguard" ||
              test -e "$(brew --cellar)/privacyguard" ||
@@ -33,11 +41,35 @@ jobs:
             echo "PrivacyGuard or its default cache already exists." >&2
             exit 1
           fi
-      - name: Install published cask
+      - name: Check out the formula for the build
+        if: inputs.delivery == 'build'
+        uses: actions/checkout@v4
+      - name: Tap the formula being tested
+        if: inputs.delivery == 'build'
+        run: |
+          git switch -c formula-under-test
+          brew tap --custom-remote gerafftes/privacyguard "file://$GITHUB_WORKSPACE"
+          brew trust --formula "$FORMULA"
+      - name: Build and install through Homebrew
         run: |
           [[ "$EXPECTED_VERSION" =~ ^[0-9][0-9A-Za-z.-]*$ ]]
-          brew install --cask "$CASK"
-          test -d "$(brew --caskroom)/privacyguard/$EXPECTED_VERSION"
+          if [[ "$DELIVERY" = build ]]; then
+            brew install --formula --build-from-source --build-bottle "$FORMULA"
+          else
+            brew install --formula "$FORMULA"
+            grep -Eq '"poured_from_bottle"[[:space:]]*:[[:space:]]*true' "$(brew --prefix "$FORMULA")/INSTALL_RECEIPT.json"
+          fi
+          test "$(brew list --formula --versions privacyguard)" = "privacyguard $EXPECTED_VERSION"
+          brew test "$FORMULA"
+          bundle="$(brew --prefix "$FORMULA")/libexec"
+          for binary in "$bundle"/bin/privacyguard* "$bundle"/product/runtime/llama-server; do
+            test -x "$binary"
+            if xattr -p com.apple.quarantine "$binary" >/dev/null 2>&1; then
+              echo "Unexpected quarantine attribute on $binary." >&2
+              exit 1
+            fi
+          done
+          spctl --status 2>&1 | grep -Fx 'assessments enabled'
       - name: Install the Codex CLI for the registration check
         run: |
           work="$RUNNER_TEMP/pg-codex-test"
@@ -217,3 +249,21 @@ jobs:
                           app.kill()
                           app.wait()
           PY
+      - name: Confirm Gatekeeper remains active
+        if: always()
+        run: spctl --status 2>&1 | grep -Fx 'assessments enabled'
+      - name: Package the verified build as a Homebrew bottle
+        if: inputs.delivery == 'build'
+        run: |
+          mkdir "$RUNNER_TEMP/privacyguard-bottle"
+          cd "$RUNNER_TEMP/privacyguard-bottle"
+          brew bottle --json --no-rebuild \
+            --root-url "https://github.com/Gerafftes/homebrew-privacyguard/releases/download/v$EXPECTED_VERSION" \
+            "$FORMULA" | tee bottle.txt
+      - name: Store the verified bottle
+        if: inputs.delivery == 'build'
+        uses: actions/upload-artifact@v4
+        with:
+          name: privacyguard-bottle
+          path: ${{ runner.temp }}/privacyguard-bottle
+          if-no-files-found: error
