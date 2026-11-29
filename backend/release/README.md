@@ -1,12 +1,6 @@
 # PrivacyGuard · Homebrew-Release vorbereiten
 
-Der Einzeiler für das öffentliche README nach Veröffentlichung des Produkt-Releases lautet:
-
-```sh
-brew install gerafftes/privacyguard/privacyguard && privacyguard setup codex && privacyguard start
-```
-
-Für Claude Code `setup claude` verwenden. `setup` ohne Client lädt das Modellpaket für den reinen Browserbetrieb. Für den Einzeiler sind Homebrew und der gewählte Client erforderlich. Das Paket enthält die PrivacyGuard-Programme und die zum Modell getestete `llama-server`-Laufzeit. Die Formel installiert Python 3.12 als Abhängigkeit.
+Die öffentliche Homebrew-Formel liegt in [`Formula/privacyguard.rb`](../../Formula/privacyguard.rb). Installation und Tap-Wechsel stehen in der [Homebrew-Anleitung](../../docs/homebrew/README.md). Die Formel installiert Python 3.12 als Abhängigkeit. Das Paket enthält die PrivacyGuard-Programme und die zum Modell getestete `llama-server`-Laufzeit.
 
 ## Modell und Produkt bereitstellen
 
@@ -35,7 +29,7 @@ product-release/
 
 Der Produkt-Einstiegspunkt startet die fertige Modellanbindung und die Bedienzugänge. Der MCP-Adapter startet als separater Prozess und verbindet sich mit `127.0.0.1:18767`. `setup` speichert die Dateien unter `~/.local/share/privacyguard/models/`. Bei identischer Modellversion und identischen Prüfsummen werden vorhandene Downloads wiederverwendet. `PRIVACYGUARD_DATA_DIR` kann diesen Speicherort setzen.
 
-## Archiv und Tap erzeugen
+## macOS-Archiv erzeugen
 
 Aus dem PrivacyGuard-Checkout auf Apple Silicon bauen. Der Build verwendet den Rust-Vertragsprüfer unter `vendor/privacyguard-contract/`.
 
@@ -54,9 +48,9 @@ Den Tag durch die tatsächliche Release-Version ersetzen. Der Builder erzeugt dr
 | --- | --- |
 | `privacyguard-<version>-macos-arm64.tar.gz` | Asset im passenden GitHub Release von `Gerafftes/PrivacyGuard` |
 | `SHA256SUMS` | Prüfsumme für das Release-Archiv |
-| `homebrew-privacyguard/Formula/privacyguard.rb` | `Formula/privacyguard.rb` im GitHub-Tap `Gerafftes/homebrew-privacyguard` |
+| `Formula/privacyguard.rb` im Ausgabeverzeichnis | Installationsrezept für dieses separat gebaute Archiv |
 
-Die erzeugte Formel enthält die Download-URL und Prüfsumme desselben Archivs. Nach der Freigabe Release-Dateien und Formel veröffentlichen. Den Einzeiler auf einem frischen Mac durchspielen und anschließend ins öffentliche README übernehmen. [GitHub Releases](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases) · [Homebrew-Taps](https://docs.brew.sh/Taps)
+Die erzeugte Formel enthält Download-URL und Prüfsumme des Archivs. Die öffentliche Homebrew-Formel baut aus dem passenden Quellarchiv. Für die Veröffentlichung den [Homebrew-Workflow](../../.github/workflows/homebrew-smoke.yml) in `Gerafftes/PrivacyGuard` ausführen. `build` baut und testet das Paket, `pour` installiert das veröffentlichte Paket auf einem frischen Apple-Silicon-Runner. [GitHub Releases](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases)
 
 ## Heute lokal prüfen
 

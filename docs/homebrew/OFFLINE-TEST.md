@@ -1,6 +1,6 @@
 # PrivacyGuard Preview 1 offline verification
 
-Tested on Apple Silicon with Homebrew 7.0.12 and the Cask from this tap. Homebrew installed the exact release archive from its checksum-verified cache. The model, system prompt, and chat template were seeded into an isolated cache from the checked files. The installed `privacyguard setup` verified them before startup. The runtime was Homebrew's llama.cpp 0.7.0, build 11669 at `620d2225c`. macOS security settings remained active.
+Tested on Apple Silicon with Homebrew 7.0.12 and the Cask from the former Homebrew tap. Homebrew installed the exact release archive from its checksum-verified cache. The model, system prompt, and chat template were seeded into an isolated cache from the checked files. The installed `privacyguard setup` verified them before startup. The runtime was Homebrew's llama.cpp 0.7.0, build 11669 at `620d2225c`. macOS security settings remained active.
 
 | Installed preview check | Result |
 | --- | --- |

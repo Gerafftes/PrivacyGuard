@@ -109,9 +109,9 @@ def main():
     with archive.open("rb") as stream:
         digest = hashlib.file_digest(stream, "sha256").hexdigest()
     (args.out / "SHA256SUMS").write_text(f"{digest}  {asset}\n", encoding="ascii")
-    tap = args.out / "homebrew-privacyguard/Formula"
-    tap.mkdir(parents=True)
-    (tap / "privacyguard.rb").write_text(formula(args.tag, asset, digest, args.product is not None),
+    formula_dir = args.out / "Formula"
+    formula_dir.mkdir()
+    (formula_dir / "privacyguard.rb").write_text(formula(args.tag, asset, digest, args.product is not None),
                                         encoding="utf-8")
     print(archive)
 

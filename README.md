@@ -27,6 +27,7 @@ Use an Apple Silicon Mac with [Homebrew](https://brew.sh/). The prebuilt Homebre
 1. Install PrivacyGuard.
 
    ```sh
+   brew tap gerafftes/privacyguard https://github.com/Gerafftes/PrivacyGuard.git
    brew install --formula gerafftes/privacyguard/privacyguard
    ```
 
@@ -46,9 +47,9 @@ Use an Apple Silicon Mac with [Homebrew](https://brew.sh/). The prebuilt Homebre
 
 4. Open the printed local URL and use the login code from the file named in Terminal. Start with the bundled synthetic examples or import a PDF. For an MCP job, use the document ID shown under **Documents**.
 
-For an existing cask installation, first run `brew uninstall --cask privacyguard`.
+If you installed PrivacyGuard from the former tap or used the cask, [switch to the new tap first](docs/homebrew/README.md#switch-from-the-former-tap).
 
-[macOS release, checksums and corresponding source](https://github.com/Gerafftes/homebrew-privacyguard/releases/tag/v0.1.0) · [Homebrew usage guide](https://github.com/Gerafftes/homebrew-privacyguard#readme)
+[macOS release, checksums and corresponding source](https://github.com/Gerafftes/PrivacyGuard/releases/tag/v0.1.0) · [Homebrew usage guide](docs/homebrew/README.md)
 
 ### Windows installation (WSL2)
 

@@ -7,6 +7,11 @@ class Privacyguard < Formula
 
   revision 1
 
+  bottle do
+    root_url "https://github.com/Gerafftes/PrivacyGuard/releases/download/v0.1.0"
+    sha256 cellar: :any_skip_relocation, arm64_sequoia: "87fb9d164b3bb40e96664bdad4f4e8dabee0a5e5c073c3e26288009892763281"
+  end
+
   depends_on "cmake" => :build
   depends_on "node@22" => :build
   depends_on "rust" => :build
