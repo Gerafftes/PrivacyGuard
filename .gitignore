@@ -30,3 +30,9 @@ scan-results/
 .venv/
 __pycache__/
 node_modules/
+
+# Local PDF app packages and test fixtures
+/apps/pdf-app/target/
+/apps/pdf-app/dist/
+/apps/pdf-app/web-dist/
+/apps/pdf-app/fixtures/

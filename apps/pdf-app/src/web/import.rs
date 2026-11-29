@@ -16,6 +16,8 @@ struct Inspection {
     sha256: String,
     text: Option<String>,
     fields: Option<Vec<Field>>,
+    #[serde(default)]
+    local_model: bool,
 }
 
 #[derive(Deserialize)]
@@ -143,14 +145,26 @@ pub(super) fn render(root: &Element, app: &App) -> std::result::Result<(), JsVal
         }
         let actions = element(&section, "div", "")?;
         actions.set_class_name("actions");
-        button(
+        if inspection.local_model {
+            button(
+                &actions,
+                "Für lokalen Modelllauf registrieren",
+                "register-pdf",
+                "model",
+                app.busy,
+            )?
+            .set_class_name("primary");
+        }
+        let manual = button(
             &actions,
             "Bearbeitung bestätigen und registrieren",
             "register-pdf",
             "",
             app.busy,
-        )?
-        .set_class_name("primary");
+        )?;
+        if !inspection.local_model {
+            manual.set_class_name("primary");
+        }
         button(&actions, "Import abbrechen", "cancel-import", "", app.busy)?;
     } else {
         element(&section, "label", "PDF-Datei")?.set_attribute("for", "pdf-file")?;
@@ -206,7 +220,7 @@ pub(super) async fn inspect(app: &Shared, token: &str) -> Result<()> {
     Ok(())
 }
 
-pub(super) async fn register(app: &Shared, token: &str) -> Result<()> {
+pub(super) async fn register(app: &Shared, token: &str, use_model: bool) -> Result<()> {
     let (body, file) = {
         let state = app.borrow();
         let draft = state
@@ -217,8 +231,10 @@ pub(super) async fn register(app: &Shared, token: &str) -> Result<()> {
             .inspected
             .as_ref()
             .ok_or_else(|| "pdf_unsupported".to_owned())?;
-        let edits = match draft.mode {
-            Mode::Redact => {
+        let edits = match (draft.mode, use_model) {
+            (Mode::Redact, true) => json!({"mode":"model_redact"}),
+            (Mode::FillForm, true) => json!({"mode":"model_fill_form"}),
+            (Mode::Redact, false) => {
                 let terms: Vec<_> = draft
                     .terms
                     .lines()
@@ -226,7 +242,7 @@ pub(super) async fn register(app: &Shared, token: &str) -> Result<()> {
                     .collect();
                 json!({"mode":draft.mode,"terms":terms})
             }
-            Mode::FillForm => {
+            (Mode::FillForm, false) => {
                 let values: BTreeMap<_, _> = draft
                     .fields
                     .iter()

@@ -55,6 +55,8 @@ pub enum Fault {
     ServiceUnavailable,
     CapacityReached,
     InvalidModelOutput,
+    ModelUnavailable,
+    DocumentInstruction,
     ExportFailed,
 }
 

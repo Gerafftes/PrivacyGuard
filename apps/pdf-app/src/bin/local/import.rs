@@ -34,6 +34,29 @@ struct Review {
 enum Edits {
     Redact { terms: Vec<String> },
     FillForm { values: BTreeMap<String, String> },
+    ModelRedact {},
+    ModelFillForm {},
+}
+
+#[derive(Serialize)]
+#[serde(untagged)]
+pub(super) enum Registration {
+    Reviewed(PdfAction),
+    Model(ModelPdf),
+}
+
+#[derive(Serialize)]
+#[serde(tag = "mode", rename_all = "snake_case")]
+pub(super) enum ModelPdf {
+    ModelRedact { original: String },
+    ModelFillForm { fields: Vec<ModelField> },
+}
+
+#[derive(Serialize)]
+pub(super) struct ModelField {
+    id: String,
+    label: String,
+    read_only: bool,
 }
 
 fn validate_size(bytes: &[u8]) -> Result<()> {
@@ -74,6 +97,7 @@ fn form_pdf(bytes: &[u8]) -> Result<pdf::FormDocument> {
 }
 
 async fn inspect(
+    State(state): State<Arc<Gateway>>,
     RoutePath(mode): RoutePath<Mode>,
     body: std::result::Result<Bytes, BytesRejection>,
 ) -> Response {
@@ -82,19 +106,27 @@ async fn inspect(
     };
     let result = tokio::task::spawn_blocking(move || {
         validate_size(&bytes)?;
-        match mode {
+        let mut result = match mode {
             Mode::Redact => {
                 let doc = text_pdf(&bytes)?;
-                Ok(json!({"sha256":doc.sha256,"text":doc.text}))
+                json!({"sha256":doc.sha256,"text":doc.text})
             }
             Mode::FillForm => {
                 let doc = form_pdf(&bytes)?;
                 let fields: Vec<_> = doc.fields.iter().map(|(id, field)| json!({
                     "id":id,"label":field.label,"page":field.page,"read_only":field.read_only
                 })).collect();
-                Ok(json!({"sha256":doc.sha256,"fields":fields}))
+                json!({"sha256":doc.sha256,"fields":fields})
             }
-        }
+        };
+        let key = match mode {
+            Mode::Redact => "redact",
+            Mode::FillForm => "fill_form",
+        };
+        let enabled = socket_rpc(&state.socket, &Operation::PdfOptions {})
+            .is_ok_and(|reply| reply["ok"] == true && reply["result"][key] == true);
+        result["local_model"] = json!(enabled);
+        Ok(result)
     })
     .await;
     reply(result.unwrap_or(Err(UNAVAILABLE)))
@@ -135,7 +167,7 @@ fn exact_spans(original: &str, terms: &[String]) -> Result<Vec<Span>> {
     Ok(spans)
 }
 
-fn prepare(bytes: &[u8], review: Review) -> Result<PdfAction> {
+fn prepare(bytes: &[u8], review: Review) -> Result<Registration> {
     validate_size(bytes)?;
     if pdf::digest(bytes) != review.sha256 {
         return Err(CHANGED);
@@ -145,10 +177,10 @@ fn prepare(bytes: &[u8], review: Review) -> Result<PdfAction> {
             let doc = text_pdf(bytes)?;
             let spans = exact_spans(&doc.text, &terms)?;
             pdf::redact_bytes(bytes, &review.sha256, &spans).map_err(|_| PDF_FAIL)?;
-            Ok(PdfAction::Redact {
+            Ok(Registration::Reviewed(PdfAction::Redact {
                 original: doc.text,
                 spans,
-            })
+            }))
         }
         Edits::FillForm { values } => {
             let doc = form_pdf(bytes)?;
@@ -175,7 +207,26 @@ fn prepare(bytes: &[u8], review: Review) -> Result<PdfAction> {
                 });
             }
             pdf::fill_form_bytes(bytes, &review.sha256, &values).map_err(|_| PDF_FAIL)?;
-            Ok(PdfAction::FillForm { fields })
+            Ok(Registration::Reviewed(PdfAction::FillForm { fields }))
+        }
+        Edits::ModelRedact {} => {
+            let doc = text_pdf(bytes)?;
+            Ok(Registration::Model(ModelPdf::ModelRedact {
+                original: doc.text,
+            }))
+        }
+        Edits::ModelFillForm {} => {
+            let doc = form_pdf(bytes)?;
+            let fields = doc
+                .fields
+                .into_iter()
+                .map(|(id, field)| ModelField {
+                    id,
+                    label: field.label,
+                    read_only: field.read_only,
+                })
+                .collect();
+            Ok(Registration::Model(ModelPdf::ModelFillForm { fields }))
         }
     }
 }
@@ -244,10 +295,10 @@ async fn register(
         stage.write_all(&bytes).map_err(|_| UNAVAILABLE)?;
         let response = socket_rpc(&state.socket, &request)?;
         if response["ok"] != true {
-            return Err(if response["error"] == "capacity_reached" {
-                (StatusCode::CONFLICT, "capacity_reached")
-            } else {
-                UNAVAILABLE
+            return Err(match response["error"].as_str() {
+                Some("capacity_reached") => (StatusCode::CONFLICT, "capacity_reached"),
+                Some("model_unavailable") => (StatusCode::SERVICE_UNAVAILABLE, "model_unavailable"),
+                _ => UNAVAILABLE,
             });
         }
         Ok(response["result"].clone())

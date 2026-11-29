@@ -48,6 +48,7 @@ struct Job {
 struct Pending {
     field_id: String,
     label: String,
+    context: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -256,12 +257,19 @@ fn render(app: &App) -> std::result::Result<(), JsValue> {
     let details = element(&root, "section", "")?;
     let heading = element(&details, "h2", status_label(job.status))?;
     heading.set_attribute("aria-live", "polite")?;
-    if job.error.is_some() {
+    if !app.busy && matches!(job.status, Status::Queued | Status::Running) {
         element(
             &details,
             "p",
-            "Der Dienst konnte den Auftrag nicht abschließen.",
+            "Der Auftrag läuft lokal. Wähle Aktualisieren für den aktuellen Stand.",
         )?;
+    }
+    if let Some(error) = job.error.as_deref() {
+        let reason = match error {
+            "model_unavailable" | "invalid_model_output" | "document_instruction" => message(error),
+            _ => "Der Dienst konnte den Auftrag nicht abschließen.",
+        };
+        element(&details, "p", reason)?;
     }
     for blocked in &job.blocked {
         element(&details, "p", &format!("{blocked} · Gesperrt"))?;
@@ -271,6 +279,9 @@ fn render(app: &App) -> std::result::Result<(), JsValue> {
             let row = element(&details, "div", "")?;
             row.set_class_name("row");
             element(&row, "strong", &field.label)?;
+            if let Some(context) = &field.context {
+                element(&row, "p", context)?.set_class_name("paper");
+            }
             let actions = element(&row, "div", "")?;
             actions.set_class_name("actions");
             for (label, action) in [("Freigeben", "approve"), ("Überspringen", "skip")] {
@@ -391,6 +402,13 @@ fn message(error: &str) -> &'static str {
         "pdf_source_changed" => "Die PDF-Datei hat sich geändert. Wähle sie erneut aus.",
         "pdf_import_too_large" => "Das PDF oder die Eingaben überschreiten das Importlimit.",
         "capacity_reached" => "Der lokale Pilot hat sein Dokument- oder Auftragslimit erreicht.",
+        "model_unavailable" => {
+            "Das lokale Modell ist nicht erreichbar oder für diese Aktion nicht eingerichtet."
+        }
+        "invalid_model_output" => "Die Modellantwort ist ungültig oder passt nicht zum Dokument.",
+        "document_instruction" => {
+            "Das Modell hat eine verdächtige Anweisung im Dokument erkannt. Der Auftrag wurde gestoppt."
+        }
         _ => "Lokaler Aufruf fehlgeschlagen. Stand aktualisieren oder erneut versuchen.",
     }
 }
@@ -509,7 +527,7 @@ async fn load(app: &Shared, token: &str, id: &str) -> Result<()> {
             _ => return Ok(()),
         }
     }
-    Err("service_unavailable".to_owned())
+    Ok(())
 }
 
 async fn run(app: &Shared, action: &str, arg: &str) -> Result<()> {
@@ -529,7 +547,7 @@ async fn run(app: &Shared, action: &str, arg: &str) -> Result<()> {
     match action {
         "login" => lists(app, &token).await?,
         "inspect-pdf" => import::inspect(app, &token).await?,
-        "register-pdf" => import::register(app, &token).await?,
+        "register-pdf" => import::register(app, &token, arg == "model").await?,
         "start" => {
             let mode = app
                 .borrow()

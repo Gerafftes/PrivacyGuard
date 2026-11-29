@@ -14,7 +14,7 @@ use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use privacyguard_person2::{Mode, Preview, Span, pdf};
+use privacyguard_pdf_app::{Mode, Preview, Span, pdf};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use subtle::ConstantTimeEq;
@@ -59,6 +59,8 @@ enum Operation {
         job_id: Uuid,
     },
     #[serde(skip_deserializing)]
+    PdfOptions {},
+    #[serde(skip_deserializing)]
     PdfResult {
         job_id: Uuid,
     },
@@ -66,7 +68,7 @@ enum Operation {
     RegisterPdf {
         staged_file: String,
         sha256: String,
-        action: PdfAction,
+        action: import::Registration,
     },
 }
 
@@ -197,6 +199,8 @@ fn socket_rpc(path: &Path, request: &Operation) -> Result<Value> {
                         | "service_unavailable"
                         | "capacity_reached"
                         | "invalid_model_output"
+                        | "model_unavailable"
+                        | "document_instruction"
                         | "export_failed"
                 )
             ) =>
@@ -394,8 +398,8 @@ async fn assets(State(state): State<Arc<Gateway>>, uri: axum::http::Uri) -> Resp
         "/" => ("index.html", "text/html; charset=utf-8"),
         "/app.css" => ("app.css", "text/css; charset=utf-8"),
         "/run.js" => ("run.js", "text/javascript"),
-        "/privacyguard_person2.js" => ("privacyguard_person2.js", "text/javascript"),
-        "/privacyguard_person2_bg.wasm" => ("privacyguard_person2_bg.wasm", "application/wasm"),
+        "/privacyguard_pdf_app.js" => ("privacyguard_pdf_app.js", "text/javascript"),
+        "/privacyguard_pdf_app_bg.wasm" => ("privacyguard_pdf_app_bg.wasm", "application/wasm"),
         _ => return StatusCode::NOT_FOUND.into_response(),
     };
     match std::fs::read(state.assets.join(file)) {
@@ -431,7 +435,7 @@ async fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
         assets: assets_path.into(),
         sources,
     });
-    if !state.assets.join("privacyguard_person2_bg.wasm").is_file() {
+    if !state.assets.join("privacyguard_pdf_app_bg.wasm").is_file() {
         return Err("Build the WASM assets first.".into());
     }
     let mut token = std::fs::OpenOptions::new()

@@ -11,6 +11,7 @@ PROJECT = BACKEND.parent
 FIXTURE_HASH = "1a460cb3ba7dbee794bfbfc9f03424f479560bb6786f50fe6d591502c84c9ae8"
 BACKEND_FILES = (
     "Cargo.toml", "Cargo.lock", "src/lib.rs", "src/bin/privacyguardd.rs",
+    "src/bin/privacyguardd/model.rs",
     "src/bin/privacyguardctl.rs", "src/bin/privacyguard-mcp.rs", "browser.py",
     "pilot.html", "check_pilot.py", "windows/README.md",
 )

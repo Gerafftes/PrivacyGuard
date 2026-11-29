@@ -18,6 +18,10 @@ use serde_json::{Map, Value, json, value::RawValue};
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
+#[path = "privacyguardd/model.rs"]
+mod model;
+use model::{LocalModel, ModelField};
+
 const IO_TIMEOUT: Duration = Duration::from_secs(2);
 const JOB_LIMIT: usize = 128;
 const IMPORT_LIMIT: usize = 16;
@@ -126,6 +130,8 @@ fn read_pdf(path: &Path) -> Result<Vec<u8>, Fault> {
 enum ImportedAction {
     Redact { original: String, spans: Vec<Span> },
     FillForm { fields: Vec<ConfirmedField> },
+    ModelRedact { original: String },
+    ModelFillForm { fields: Vec<ModelField> },
 }
 
 #[derive(Deserialize, PartialEq, Serialize)]
@@ -139,9 +145,13 @@ struct ConfirmedField {
 impl ImportedAction {
     fn mode(&self) -> Mode {
         match self {
-            Self::Redact { .. } => Mode::Redact,
-            Self::FillForm { .. } => Mode::FillForm,
+            Self::Redact { .. } | Self::ModelRedact { .. } => Mode::Redact,
+            Self::FillForm { .. } | Self::ModelFillForm { .. } => Mode::FillForm,
         }
+    }
+
+    fn modeled(&self) -> bool {
+        matches!(self, Self::ModelRedact { .. } | Self::ModelFillForm { .. })
     }
 
     fn output(&self) -> Result<Output, Fault> {
@@ -151,28 +161,7 @@ impl ImportedAction {
                 if original.len() > 8192 || spans.is_empty() || spans.len() > 100 {
                     return Err(invalid);
                 }
-                let offsets: Vec<_> = original
-                    .char_indices()
-                    .map(|(offset, _)| offset)
-                    .chain([original.len()])
-                    .collect();
-                let mut text = String::new();
-                let mut cursor = 0;
-                for span in spans {
-                    let start = *offsets.get(span.start).ok_or(invalid)?;
-                    let end = *offsets.get(span.end).ok_or(invalid)?;
-                    if start < cursor
-                        || start >= end
-                        || span.text.trim().is_empty()
-                        || original[start..end] != span.text
-                    {
-                        return Err(invalid);
-                    }
-                    text.push_str(&original[cursor..start]);
-                    text.push_str("[GESCHWÄRZT]");
-                    cursor = end;
-                }
-                text.push_str(&original[cursor..]);
+                let text = render_spans(original, spans).ok_or(invalid)?;
                 Ok(Output {
                     text,
                     spans: spans.clone(),
@@ -205,6 +194,7 @@ impl ImportedAction {
                     ..Output::default()
                 })
             }
+            Self::ModelRedact { .. } | Self::ModelFillForm { .. } => Err(invalid),
         }
     }
 }
@@ -273,58 +263,52 @@ impl Document {
         })
     }
 
-    fn process(&self) -> Result<Output, Fault> {
-        let (vault, target, answer) = match &self.plan {
-            Plan::Import(action) => return action.output(),
+    fn process(&self, model: Option<&LocalModel>) -> Result<Output, Fault> {
+        match &self.plan {
+            Plan::Import(ImportedAction::ModelRedact { original }) => model
+                .ok_or(Fault::ModelUnavailable)?
+                .review_redaction(original),
+            Plan::Import(ImportedAction::ModelFillForm { fields }) => {
+                let source = self.pdf.as_ref().ok_or(Fault::InvalidRequest)?;
+                model
+                    .ok_or(Fault::ModelUnavailable)?
+                    .review_form(fields, &source.field_ids)
+            }
+            Plan::Import(action) => action.output(),
             Plan::Demo {
                 vault,
                 target,
                 answer,
-            } => (vault, target, answer),
-        };
-        let invalid = Fault::InvalidModelOutput;
-        validate_json(
-            self.mode.name().to_owned(),
-            vault.clone(),
-            target.clone(),
-            answer.clone(),
-        )
-        .map_err(|_| invalid)?
-        .then_some(())
-        .ok_or(invalid)?;
-        let answer: Answer = serde_json::from_str(answer).map_err(|_| invalid)?;
-        let mut confirmed_fields =
-            (self.pdf.is_some() && self.mode == Mode::FillForm).then(BTreeMap::new);
-        let (text, spans) = match self.mode {
-            Mode::FillForm => {
-                let mut text = target.clone();
-                for (label, value) in answer.fills {
-                    fill_field(&mut text, &label, &value)?;
-                    if let Some(fields) = &mut confirmed_fields {
-                        fields.insert(label, value);
+            } => {
+                let answer = checked_answer(self.mode, vault, target, answer)?;
+                match self.mode {
+                    Mode::FillForm => Output::form(target, answer, self.pdf.is_some()),
+                    Mode::Redact => {
+                        let (text, spans) = redact(target, &answer.redactions)?;
+                        Ok(Output {
+                            text,
+                            spans,
+                            ..Output::default()
+                        })
                     }
                 }
-                (text, Vec::new())
             }
-            Mode::Redact => redact(target, &answer.redactions)?,
-        };
-        let mut pending = Vec::new();
-        for (label, value) in answer.ask_confirm {
-            blank_field(&text, &label)?;
-            pending.push(Field {
-                id: Uuid::new_v4(),
-                label,
-                value,
-            });
         }
-        Ok(Output {
-            text,
-            pending,
-            blocked: answer.blocked,
-            spans,
-            confirmed_fields,
-        })
     }
+}
+
+fn checked_answer(mode: Mode, vault: &str, target: &str, answer: &str) -> Result<Answer, Fault> {
+    let invalid = Fault::InvalidModelOutput;
+    validate_json(
+        mode.name().to_owned(),
+        vault.to_owned(),
+        target.to_owned(),
+        answer.to_owned(),
+    )
+    .map_err(|_| invalid)?
+    .then_some(())
+    .ok_or(invalid)?;
+    serde_json::from_str(answer).map_err(|_| invalid)
 }
 
 #[derive(Deserialize)]
@@ -333,6 +317,7 @@ struct Answer {
     ask_confirm: HashMap<String, String>,
     blocked: Vec<String>,
     redactions: Vec<Redaction>,
+    injection_detected: bool,
 }
 
 #[derive(Deserialize)]
@@ -346,6 +331,32 @@ struct Span {
     start: usize,
     end: usize,
     text: String,
+}
+
+fn render_spans(original: &str, spans: &[Span]) -> Option<String> {
+    let offsets: Vec<_> = original
+        .char_indices()
+        .map(|(offset, _)| offset)
+        .chain([original.len()])
+        .collect();
+    let mut text = String::new();
+    let mut cursor = 0;
+    for span in spans {
+        let start = *offsets.get(span.start)?;
+        let end = *offsets.get(span.end)?;
+        if start < cursor
+            || start >= end
+            || span.text.trim().is_empty()
+            || original[start..end] != span.text
+        {
+            return None;
+        }
+        text.push_str(&original[cursor..start]);
+        text.push_str("[GESCHWÄRZT]");
+        cursor = end;
+    }
+    text.push_str(&original[cursor..]);
+    Some(text)
 }
 
 fn redact(target: &str, redactions: &[Redaction]) -> Result<(String, Vec<Span>), Fault> {
@@ -413,7 +424,13 @@ fn fill_field(text: &mut String, label: &str, value: &str) -> Result<(), Fault> 
 struct Field {
     id: Uuid,
     label: String,
-    value: String,
+    change: ReviewChange,
+    context: Option<String>,
+}
+
+enum ReviewChange {
+    Fill(String),
+    Redact(Span),
 }
 
 #[derive(Default)]
@@ -423,6 +440,37 @@ struct Output {
     blocked: Vec<String>,
     spans: Vec<Span>,
     confirmed_fields: Option<BTreeMap<String, String>>,
+}
+
+impl Output {
+    fn form(target: &str, answer: Answer, pdf: bool) -> Result<Self, Fault> {
+        let mut text = target.to_owned();
+        let mut confirmed_fields = pdf.then(BTreeMap::new);
+        for (label, value) in answer.fills {
+            fill_field(&mut text, &label, &value)?;
+            if let Some(fields) = &mut confirmed_fields {
+                fields.insert(label, value);
+            }
+        }
+        let mut pending = Vec::new();
+        for (label, value) in answer.ask_confirm {
+            blank_field(&text, &label)?;
+            pending.push(Field {
+                id: Uuid::new_v4(),
+                label,
+                change: ReviewChange::Fill(value),
+                context: None,
+            });
+        }
+        pending.sort_by(|a, b| a.label.cmp(&b.label));
+        Ok(Self {
+            text,
+            pending,
+            blocked: answer.blocked,
+            confirmed_fields,
+            ..Self::default()
+        })
+    }
 }
 
 struct Job {
@@ -446,7 +494,13 @@ impl Job {
             .output
             .pending
             .iter()
-            .map(|field| json!({"field_id": field.id, "label": field.label}))
+            .map(|field| {
+                let mut value = json!({"field_id": field.id, "label": field.label});
+                if let Some(context) = &field.context {
+                    value["context"] = json!(context);
+                }
+                value
+            })
             .collect();
         let mut detail = json!({
             "job_id": self.id, "status": self.status, "pending": pending,
@@ -492,15 +546,30 @@ impl Job {
         };
         let field = self.output.pending.remove(index);
         if matches!(decision, Decision::Approve) {
-            if let Err(error) = fill_field(&mut self.output.text, &field.label, &field.value) {
-                self.fail(error);
-                return;
-            }
-            if let Some(confirmed) = &mut self.output.confirmed_fields {
-                confirmed.insert(field.label, field.value);
+            match field.change {
+                ReviewChange::Fill(value) => {
+                    if let Err(error) = fill_field(&mut self.output.text, &field.label, &value) {
+                        self.fail(error);
+                        return;
+                    }
+                    if let Some(confirmed) = &mut self.output.confirmed_fields {
+                        confirmed.insert(field.label, value);
+                    }
+                }
+                ReviewChange::Redact(span) => self.output.spans.push(span),
             }
         }
         if self.output.pending.is_empty() {
+            if let Plan::Import(ImportedAction::ModelRedact { original }) = &self.document.plan
+                && !self.output.spans.is_empty()
+            {
+                self.output.spans.sort_by_key(|span| span.start);
+                let Some(text) = render_spans(original, &self.output.spans) else {
+                    self.fail(Fault::InvalidModelOutput);
+                    return;
+                };
+                self.output.text = text;
+            }
             self.status = Status::Completed;
         }
     }
@@ -517,16 +586,30 @@ impl Job {
         let doc = &self.document;
         let source = doc.pdf.as_ref().ok_or(Fault::ResultUnavailable)?;
         let action = match (&doc.plan, doc.mode) {
-            (Plan::Import(action), _) => json!(action),
+            (Plan::Import(action), _) if !action.modeled() => json!(action),
+            (Plan::Import(ImportedAction::ModelRedact { original }), _) => {
+                if self.output.spans.is_empty() {
+                    return Err(Fault::ResultUnavailable);
+                }
+                json!({"mode":doc.mode,"original":original,"spans":self.output.spans})
+            }
             (Plan::Demo { target, .. }, Mode::Redact) => {
                 json!({"mode":doc.mode,"original":target,"spans":self.output.spans})
             }
-            (Plan::Demo { .. }, Mode::FillForm) => {
-                let fields = self
+            (_, Mode::FillForm) => {
+                let confirmed = self
                     .output
                     .confirmed_fields
                     .as_ref()
-                    .ok_or(Fault::ResultUnavailable)?
+                    .ok_or(Fault::ResultUnavailable)?;
+                if matches!(
+                    &doc.plan,
+                    Plan::Import(ImportedAction::ModelFillForm { .. })
+                ) && confirmed.is_empty()
+                {
+                    return Err(Fault::ResultUnavailable);
+                }
+                let fields = confirmed
                     .iter()
                     .map(|(label, value)| {
                         let id = source
@@ -538,6 +621,7 @@ impl Job {
                     .collect::<Result<Vec<_>, _>>()?;
                 json!({"mode":doc.mode,"fields":fields})
             }
+            _ => return Err(Fault::ResultUnavailable),
         };
         Ok(json!({"job_id":self.id,"document_id":doc.id,"source":source,"action":action}))
     }
@@ -577,6 +661,7 @@ enum Decision {
 enum LocalRequest {
     Documents,
     Jobs,
+    PdfOptions {},
     Start {
         document_id: Uuid,
         mode: Mode,
@@ -610,7 +695,9 @@ struct Service {
     documents: Mutex<Vec<Arc<Document>>>,
     jobs: Mutex<Vec<Job>>,
     queue: mpsc::Sender<(Uuid, Arc<Document>)>,
+    model_queue: mpsc::Sender<(Uuid, Arc<Document>)>,
     imports: PathBuf,
+    model: Option<LocalModel>,
 }
 
 impl Service {
@@ -632,7 +719,27 @@ impl Service {
         if format!("{:x}", Sha256::digest(&bytes)) != sha256 {
             return Err(Fault::InvalidRequest);
         }
-        action.output()?;
+        let modeled = action.modeled();
+        let field_ids = match &action {
+            ImportedAction::ModelRedact { original } => {
+                self.model.as_ref().ok_or(Fault::ModelUnavailable)?;
+                if original.trim().is_empty() || original.len() > 8192 {
+                    return Err(Fault::InvalidRequest);
+                }
+                BTreeMap::new()
+            }
+            ImportedAction::ModelFillForm { fields } => {
+                self.model
+                    .as_ref()
+                    .filter(|model| model.has_vault())
+                    .ok_or(Fault::ModelUnavailable)?;
+                model::field_ids(fields)?
+            }
+            _ => {
+                action.output()?;
+                BTreeMap::new()
+            }
+        };
         let mut documents = self
             .documents
             .lock()
@@ -677,14 +784,18 @@ impl Service {
         let id = Uuid::new_v4();
         documents.push(Arc::new(Document {
             id,
-            label: format!("{kind}-Import {}", count + 1),
+            label: format!(
+                "{kind}-{} {}",
+                if modeled { "Modellimport" } else { "Import" },
+                count + 1
+            ),
             mode,
             plan: Plan::Import(action),
             pdf: Some(PdfSource {
                 file,
                 sha256: sha256.to_owned(),
                 runtime: true,
-                field_ids: BTreeMap::new(),
+                field_ids,
                 _snapshot: Some(snapshot),
             }),
         }));
@@ -712,7 +823,11 @@ impl Service {
             output: Output::default(),
             error: None,
         };
-        self.queue
+        let queue = match &document.plan {
+            Plan::Import(action) if action.modeled() => &self.model_queue,
+            _ => &self.queue,
+        };
+        queue
             .send((id, document))
             .map_err(|_| Fault::ServiceUnavailable)?;
         let summary = job.summary();
@@ -742,6 +857,10 @@ impl Service {
 
     fn local(&self, request: LocalRequest) -> Result<Value, Fault> {
         match request {
+            LocalRequest::PdfOptions {} => Ok(json!({
+                "redact":self.model.is_some(),
+                "fill_form":self.model.as_ref().is_some_and(LocalModel::has_vault)
+            })),
             LocalRequest::Documents => Ok(Value::Array(
                 self.documents
                     .lock()
@@ -794,7 +913,7 @@ impl Service {
             {
                 continue;
             }
-            let output = document.process();
+            let output = document.process(self.model.as_ref());
             let _ = self.with_job(id, |job| {
                 job.set_output(output);
                 Ok(())
@@ -882,6 +1001,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Err("Expected one D2-34 and one D2-36 fixture".into());
     }
 
+    let model = LocalModel::from_environment()?;
     let socket = Path::new(socket);
     let directory = socket
         .parent()
@@ -914,17 +1034,23 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let unix = UnixListener::bind(socket)?;
     fs::set_permissions(socket, fs::Permissions::from_mode(0o600))?;
     let (send, receive) = mpsc::channel();
+    let (model_send, model_receive) = mpsc::channel();
     let service = Service {
         documents: Mutex::new(documents.into_iter().map(Arc::new).collect()),
         jobs: Mutex::default(),
         queue: send,
+        model_queue: model_send,
         imports,
+        model,
     };
     println!("{}", tcp.local_addr()?);
 
     std::thread::scope(|scope| {
         let service = &service;
         scope.spawn(move || service.work(receive));
+        if service.model.is_some() {
+            scope.spawn(move || service.work(model_receive));
+        }
         scope.spawn(|| {
             for mut stream in tcp.incoming().flatten() {
                 if limit_tcp(&stream).is_ok() {
@@ -974,6 +1100,9 @@ mod tests {
             },
             pdf: None,
         };
-        assert!(matches!(document.process(), Err(Fault::InvalidModelOutput)));
+        assert!(matches!(
+            document.process(None),
+            Err(Fault::InvalidModelOutput)
+        ));
     }
 }

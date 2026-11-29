@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use mupdf::{TextPageFlags, pdf::PdfDocument};
-use privacyguard_person2::{Span, pdf};
+use privacyguard_pdf_app::{Span, pdf};
 use serde_json::Value;
 
 const FORM: &[u8] = include_bytes!("../fixtures/D2-34-original.pdf");

@@ -14,9 +14,10 @@ from urllib.error import URLError
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 
-POC = Path(__file__).resolve().parent
-DEMO = POC.parent / "private" / "s1-offline-demo"
-VALIDATOR = POC.parents[1] / "hackathon" / "privacyguard-v1"
+TEXT_DEMO = Path(__file__).resolve().parent
+PROJECT = TEXT_DEMO.parents[1]
+DEMO = PROJECT / "private" / "s1-offline-demo"
+VALIDATOR = PROJECT.parent / "hackathon" / "privacyguard-v1"
 SYSTEM_PROMPT_SHA256 = "eb8df2e3a2f4c6af2f9b07726ddff4ac47842f889308c81b45d90c151395ce0b"
 MODEL_ALIAS = "privacyguard-s1"
 DOCUMENT_DATE_CONTEXT = re.compile(r"\b(?:ausgestellt|eingeholt|eingereicht|erstellt|unterzeichnet)\s+am\s*$", re.IGNORECASE)
@@ -136,7 +137,7 @@ class DemoHandler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.path == "/" and self.headers.get("Host") == self.server.authority:
-            page = (POC / "index.html").read_bytes().replace(b"<body>", b'<body data-model="s1">', 1)
+            page = (TEXT_DEMO / "index.html").read_bytes().replace(b"<body>", b'<body data-model="s1">', 1)
             self.respond(200, page, "text/html; charset=utf-8")
         else:
             self.send_error(404)

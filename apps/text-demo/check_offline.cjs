@@ -5,7 +5,7 @@ const { chromium } = require('playwright');
 
 const base = 'http://127.0.0.1:18765';
 const backend = 'http://127.0.0.1:18766';
-const root = path.resolve(__dirname, '..');
+const root = path.resolve(__dirname, '..', '..');
 const { cases } = JSON.parse(fs.readFileSync(path.join(root, 'private/issue-1-demo-cases.json'), 'utf8'));
 const [form, redaction] = cases.map(({ model_input, expected }) => {
   const [, mode, vault, target] = model_input.match(/^MODE: (\w+)\nVAULT:\n([\s\S]+)\nTARGET:\n([\s\S]+)$/);

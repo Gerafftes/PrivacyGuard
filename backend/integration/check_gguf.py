@@ -14,7 +14,7 @@ from threading import Thread
 
 INTEGRATION = Path(__file__).resolve().parent
 PROJECT = INTEGRATION.parents[1]
-POC = PROJECT / "poc"
+TEXT_DEMO = PROJECT / "apps/text-demo"
 PRIVATE = PROJECT / "private"
 DEMO = PRIVATE / "s1-offline-demo"
 MODEL_PORT = 18766
@@ -27,7 +27,7 @@ PACKAGE = {
 }
 
 sys.dont_write_bytecode = True
-sys.path.insert(0, str(POC))
+sys.path.insert(0, str(TEXT_DEMO))
 from serve import DemoHandler, LocalModel, MODEL_ALIAS
 
 
@@ -83,7 +83,7 @@ def check_browser(app, run, model):
     env = {**os.environ, "TMPDIR": str(run), "PRIVACYGUARD_GGUF": str(model.model)}
     try:
         with (run / "browser.log").open("w", encoding="utf-8") as log:
-            return subprocess.run(["node", str(POC / "check_offline.cjs")], cwd=run, env=env,
+            return subprocess.run(["node", str(TEXT_DEMO / "check_offline.cjs")], cwd=run, env=env,
                                   stdout=log, stderr=subprocess.STDOUT, timeout=150).returncode
     finally:
         app.shutdown()
