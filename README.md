@@ -98,13 +98,3 @@ The same fine-tuned S1 model went from **3.78 GB in BF16** to **1.27 GB in Q4_K_
 Redaction errors count the exact text, type, and occurrence of each span. The warning comparison counts an unreadable flag as no warning. [Model and testing work](https://github.com/Gerafftes/PrivacyGuard/issues/2)
 
 The recorded 0.8B trainer runs took 66.51 s on Windows WSL2 with an RTX 4070 SUPER and 225.83 s on Distil.
-
-## Test status
-
-### Verified locally
-
-The S1 import passed with a new synthetic text PDF and an AcroForm. The tests checked the removed text, saved field values, and blocked IBAN field. A follow-up user test confirmed the import in the browser.
-
-### Pending checks
-
-The full-model GGUF still needs acceptance testing. So do the iPhone test in airplane mode and MCP under a standard Windows account. The Aikido scan needs the local scanner. [App and Aikido](https://github.com/Gerafftes/PrivacyGuard/issues/1)
