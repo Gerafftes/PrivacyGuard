@@ -5,6 +5,11 @@ class Privacyguard < Formula
   sha256 "151e15aa1a9f30d2ee7c981ca4b0481b27786da90575d238aaf67faf78db4a0e"
   license "AGPL-3.0-only"
 
+  bottle do
+    root_url "https://github.com/Gerafftes/homebrew-privacyguard/releases/download/v0.1.0"
+    sha256 cellar: :any_skip_relocation, arm64_sequoia: "dcc84be79d7198306c13febd2216b114ee43e8d232ccaf20b95f1b77f1980a32"
+  end
+
   depends_on "cmake" => :build
   depends_on "node@22" => :build
   depends_on "rust" => :build
