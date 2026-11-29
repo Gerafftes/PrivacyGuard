@@ -22,12 +22,12 @@
 
 ### Homebrew installation
 
-Use an Apple Silicon Mac with macOS 14 or later and [Homebrew](https://brew.sh/).
+Use an Apple Silicon Mac with [Homebrew](https://brew.sh/). The prebuilt Homebrew bottle supports macOS 15 and later.
 
 1. Install PrivacyGuard.
 
    ```sh
-   brew install --cask gerafftes/privacyguard/privacyguard
+   brew install --formula gerafftes/privacyguard/privacyguard
    ```
 
 2. Download and verify S1 (about 1.27 GB).
@@ -45,6 +45,8 @@ Use an Apple Silicon Mac with macOS 14 or later and [Homebrew](https://brew.sh/)
    ```
 
 4. Open the printed local URL and use the login code from the file named in Terminal. Start with the bundled synthetic examples or import a PDF. For an MCP job, use the document ID shown under **Documents**.
+
+For an existing cask installation, first run `brew uninstall --cask privacyguard`.
 
 [macOS release, checksums and corresponding source](https://github.com/Gerafftes/homebrew-privacyguard/releases/tag/v0.1.0) · [Homebrew usage guide](https://github.com/Gerafftes/homebrew-privacyguard#readme)
 
