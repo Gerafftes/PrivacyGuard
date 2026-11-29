@@ -5,6 +5,10 @@
 </p>
 
 <p align="center">
+  <a href="https://youtu.be/-V6gOAehnEw">Watch the demo</a>
+</p>
+
+<p align="center">
   <a href="#getting-started"><img src="https://img.shields.io/badge/Processing-local-176B52" alt="Local processing"></a>
   <a href="#codex-and-claude-code"><img src="https://img.shields.io/badge/MCP-Codex%20%2B%20Claude%20Code-3158A0" alt="Codex and Claude Code via MCP"></a>
   <a href="#models"><img src="https://img.shields.io/badge/Model-S1%20GGUF-6554A4" alt="S1 GGUF model"></a>
