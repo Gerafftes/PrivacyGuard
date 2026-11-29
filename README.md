@@ -10,35 +10,6 @@ PrivacyGuard redacts personal data from text and PDFs. It fills PDF forms with v
 
 ## Getting started
 
-### Offline text demo
-
-On a Mac, open the mobile chat prototype from the project directory.
-
-```sh
-open apps/text-demo/index.html
-```
-
-Choose **Schwärzung testen** to try redaction or **Formular testen** to fill a form. You can also paste your own text. The HTML prototype works offline with fixed rules.
-
-### Local PDF app
-
-The PDF app needs the separately supplied synthetic fixtures, a built copy of `privacyguardd`, and the S1 model directory. From the repository root, start the [PDF app](apps/pdf-app/) with the example vault.
-
-```sh
-cd apps/pdf-app
-
-pg=../../backend/target/debug
-pg_data=../../private
-pg_vault=fixtures/model
-
-./start.sh \
-  "$pg/privacyguardd" \
-  "$pg_data/s1-offline-demo" \
-  "$pg_vault/agent.example.md"
-```
-
-Choose a text PDF or an empty AcroForm in the browser. Register it for a local model run, then start the job.
-
 ### Homebrew installation
 
 Use an Apple Silicon Mac with macOS 14 or later and [Homebrew](https://brew.sh/). This preview runs the earlier browser text demo.
