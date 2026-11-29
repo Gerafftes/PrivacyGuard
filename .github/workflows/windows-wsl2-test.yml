@@ -34,6 +34,11 @@ jobs:
           unzip -q "$output/privacyguard-windows-wsl2-test.zip" -d "$RUNNER_TEMP/privacyguard-check"
           bundle="$RUNNER_TEMP/privacyguard-check/privacyguard-windows-wsl2-test"
           python3 backend/windows/check-test-package.py "$bundle"
+      - name: Verify the optional S1 runtime
+        run: |
+          bundle="$RUNNER_TEMP/privacyguard-check/privacyguard-windows-wsl2-test"
+          bash "$bundle/setup-model.sh"
+          python3 backend/windows/check-test-package.py "$bundle" --s1
       - uses: actions/upload-artifact@v4
         with:
           name: privacyguard-windows-wsl2-test

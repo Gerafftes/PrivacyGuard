@@ -31,7 +31,7 @@ cd ~/privacyguard-windows-wsl2-test
 bash start-test.sh
 ```
 
-Leave that Ubuntu terminal open. Open the exact printed URL, `http://127.0.0.1:18765`, in your Windows browser. In a second Ubuntu terminal, run `cat` with the path printed after `Zugangscode-Datei`, then enter the displayed code in the browser. Select **EN** for English. [Microsoft WSL networking guide](https://learn.microsoft.com/en-us/windows/wsl/networking)
+Leave that Ubuntu terminal open. Open the exact printed URL, `http://127.0.0.1:18765`, in your Windows browser. In a second Ubuntu terminal, run `cat` with the path printed after `Zugangscode-Datei`, then enter the displayed code in the browser. Select **EN** for English. For this test, continue without saving the vault and close the introduction. [Microsoft WSL networking guide](https://learn.microsoft.com/en-us/windows/wsl/networking)
 
 Press `Ctrl+C` in the startup terminal to stop the app. The package includes the WSL MCP adapter and prints the daemon’s allocated MCP port. Native Windows MCP integration requires a separate adapter.
 

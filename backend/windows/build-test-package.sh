@@ -2,7 +2,10 @@
 set -euo pipefail
 
 cd -- "$(dirname -- "$0")/../.."
-project=$PWD
+if [[ "$(uname -s)-$(uname -m)" != Linux-x86_64 ]]; then
+  echo 'Build this package on x64 Linux.' >&2
+  exit 1
+fi
 output=${1:?Usage: build-test-package.sh /absolute/path/to/new-output-directory}
 mkdir -- "$output"
 output=$(cd -- "$output" && pwd)
@@ -25,7 +28,10 @@ strip --strip-debug "$bundle/apps/pdf-app/target/debug/local" "$bundle/backend/t
 mkdir -p "$bundle/apps/workspace"
 cp -R backend/windows/test-fixtures "$bundle/apps/pdf-app/fixtures"
 cp -R apps/workspace/dist "$bundle/apps/workspace/dist"
-git -C "$project" rev-parse HEAD > "$bundle/SOURCE-COMMIT"
+cargo_registry="${CARGO_HOME:-$HOME/.cargo}/registry/src"
+mupdf_license=$(find "$cargo_registry" -path '*/mupdf-sys-0.8.0/mupdf/COPYING' -print -quit)
+install -D -m 0644 "$mupdf_license" "$bundle/licenses/MuPDF-AGPL.txt"
+git rev-parse HEAD > "$bundle/SOURCE-COMMIT"
 
 cd -- "$output"
 zip -q -r privacyguard-windows-wsl2-test.zip privacyguard-windows-wsl2-test
