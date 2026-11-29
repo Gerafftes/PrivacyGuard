@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "version": "privacyguard-v1-q4-k-m",
+  "files": {
+    "model.gguf": {
+      "url": "https://example.invalid/privacyguard/v1/model.gguf",
+      "sha256": "REPLACE_WITH_GGUF_SHA256"
+    },
+    "system-prompt.txt": {
+      "url": "https://example.invalid/privacyguard/v1/system-prompt.txt",
+      "sha256": "REPLACE_WITH_PROMPT_SHA256"
+    },
+    "chat-template.jinja": {
+      "url": "https://example.invalid/privacyguard/v1/chat-template.jinja",
+      "sha256": "REPLACE_WITH_TEMPLATE_SHA256"
+    }
+  }
+}

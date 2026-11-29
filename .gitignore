@@ -1,0 +1,32 @@
+# Credentials and private configuration
+.env
+.env.*
+.envrc
+*.key
+*.pem
+*.p12
+*.pfx
+*.private.*
+
+# Personal vaults, documents and training artifacts
+[Aa][Gg][Ee][Nn][Tt].[Mm][Dd]
+private/
+local/
+documents/
+data/
+datasets/
+models/
+*.jsonl
+*.gguf
+*.safetensors
+
+# Local scanner output
+.aikidotmp*/
+aikido-scan-results*.json
+scan-results/
+
+# Local development files
+.DS_Store
+.venv/
+__pycache__/
+node_modules/

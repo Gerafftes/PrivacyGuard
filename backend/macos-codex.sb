@@ -1,0 +1,18 @@
+(version 1)
+(allow default)
+(deny appleevent-send)
+(deny file-read* file-write*
+    (subpath (param "PILOT_RUNTIME"))
+    (subpath (param "FIXTURES"))
+    (subpath (param "MODEL_WORKSPACE"))
+    (subpath (param "MODEL_INTEGRATION")))
+(deny network*)
+(allow network-outbound (remote ip (param "ENDPOINT")))
+
+(with-filter (process-path (param "ADAPTER"))
+    (deny file-read* file-map-executable file-write* mach-lookup process-fork process-exec)
+    (import "dyld-support.sb")
+    (allow file-read* file-map-executable
+        (literal (param "ADAPTER"))
+        (subpath "/usr/lib")
+        (subpath "/System/Library")))

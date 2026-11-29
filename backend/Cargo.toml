@@ -1,0 +1,18 @@
+[package]
+name = "privacyguard-pilot"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.96"
+publish = false
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+uuid = { version = "1", features = ["serde", "v4"] }
+
+[target.'cfg(unix)'.dependencies]
+caseless = "0.2"
+privacyguard-contract = { path = "../vendor/privacyguard-contract" }
+serde_json = { version = "1", features = ["raw_value", "preserve_order"] }
+sha2 = "0.10"
+tempfile = "3"

@@ -1,0 +1,58 @@
+:root {
+  color-scheme: light;
+  font: 16px/1.5 system-ui, sans-serif;
+  color: #131815;
+  background: #f4f5f6;
+  --line: #d4d4d8;
+  --green: #166534;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+header { background: #fff; border-bottom: 1px solid var(--line); }
+header div, main { max-width: 940px; margin: auto; padding: 1rem clamp(1rem, 4vw, 2rem); }
+header div { display: flex; align-items: baseline; gap: 1rem; }
+header strong { font-size: 1.2rem; }
+header span { color: var(--green); font: .85rem ui-monospace, monospace; }
+main { display: grid; gap: 1rem; padding-block: 1.6rem; }
+section { padding: clamp(1rem, 3vw, 1.5rem); border: 1px solid var(--line); background: white; }
+h1, h2, h3 { margin: 0 0 .65rem; line-height: 1.25; }
+h1 { font-size: 1.4rem; }
+h2 { font-size: 1.15rem; }
+h3 { font-size: 1rem; }
+p { margin: .5rem 0; }
+label { display: block; font-weight: 600; }
+input, button { font: inherit; min-height: 44px; border: 1px solid var(--line); border-radius: 2px; }
+input { width: min(100%, 24rem); padding: .4rem .65rem; }
+button { cursor: pointer; padding: .4rem .75rem; color: inherit; background: #fff; }
+button:hover { border-color: var(--green); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
+button:disabled { opacity: .56; cursor: default; }
+.primary { color: white; background: var(--green); border-color: var(--green); }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; margin: .75rem 0 0; }
+.row { padding: .65rem 0; border-top: 1px solid var(--line); }
+.row:first-of-type { border-top: 0; }
+.row strong { display: block; }
+.error { border-left: .25rem solid #a11b24; color: #891720; padding-left: .6rem; }
+.paper {
+  border: 1px solid var(--line); background: #fafafa; padding: .85rem;
+  white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.redaction { display: inline; background: #e1e6e3; user-select: none; }
+.redaction span { filter: blur(6px); }
+
+input[type="file"], textarea {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  font: inherit;
+}
+textarea {
+  padding: .55rem .7rem;
+  border: 1px solid var(--line);
+  border-radius: .45rem;
+  resize: vertical;
+}
+.import-text {
+  max-height: 15rem;
+  overflow-y: auto;
+}

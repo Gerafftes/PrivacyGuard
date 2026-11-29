@@ -1,0 +1,371 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PrivacyGuard · Lokaler Pilot</title>
+<style>
+  :root {
+    color-scheme: dark;
+    font: 1rem/1.5 system-ui, sans-serif;
+    color: #e6ede7;
+    background: #111613;
+    --surface: #191f1b;
+    --line: #39463c;
+    --muted: #abb9ad;
+    --accent: #a2e4b1;
+    --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; }
+  main { max-width: 74rem; margin: auto; padding: clamp(1rem, 4vw, 3rem); }
+  header { padding-bottom: 1rem; border-bottom: 1px solid var(--line); }
+  h1, h2, h3, p { margin: 0; }
+  h1 { font-size: clamp(1.75rem, 4vw, 2.5rem); letter-spacing: -.04em; }
+  h2 { font-size: 1.125rem; }
+  h3 { font-size: 1rem; }
+  .muted, #notice { color: var(--muted); }
+  #notice { min-height: 1.5rem; margin: .75rem 0; }
+  .workspace { display: grid; grid-template-columns: minmax(0, 17rem) minmax(0, 1fr); gap: clamp(1rem, 5vw, 3rem); }
+  form { display: grid; gap: .5rem; }
+  #login { max-width: 28rem; }
+  #login p { margin-bottom: .5rem; }
+  #start-form { margin: 0 0 1.75rem; }
+  #start-form h2 { margin-bottom: .25rem; }
+  input, select, button, .download {
+    min-height: 44px;
+    border: 1px solid var(--line);
+    border-radius: .375rem;
+    padding: .5rem .75rem;
+    background: var(--surface);
+    color: inherit;
+    font: inherit;
+  }
+  select, input { width: 100%; }
+  button, .download { cursor: pointer; }
+  .primary { background: var(--accent); color: #15271a; border-color: var(--accent); font-weight: 650; }
+  button:disabled, select:disabled { cursor: default; opacity: .58; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+  @media (hover: hover) {
+    button:hover:not(:disabled), .download:hover { border-color: var(--accent); }
+    .primary:hover:not(:disabled) { background: #b7eec2; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    button, .download { transition: transform 120ms ease-out; }
+    button:active:not(:disabled), .download:active { transform: scale(.98); }
+  }
+  ul { list-style: none; padding: 0; margin: 0; }
+  #jobs { margin-top: .5rem; }
+  #jobs button { display: flex; align-items: center; justify-content: space-between; gap: .5rem; width: 100%; margin-bottom: .375rem; text-align: left; }
+  #jobs button[aria-current="true"] { border-color: var(--accent); }
+  code, pre { font-family: var(--mono); }
+  #job-id { display: block; color: var(--muted); overflow-wrap: anywhere; margin: .5rem 0; }
+  .detail { border: 1px solid var(--line); background: var(--surface); border-radius: .5rem; padding: clamp(1rem, 3vw, 1.5rem); min-width: 0; }
+  #detail h2 { margin-bottom: .5rem; }
+  #detail p + p, #status, #fields, #result { margin-top: .75rem; }
+  #fields li { border-top: 1px solid var(--line); padding: .75rem 0; display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; justify-content: space-between; }
+  .actions { display: flex; gap: .5rem; flex-wrap: wrap; }
+  pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: .5rem 0 1rem; padding: 1rem; border: 1px solid var(--line); border-radius: .375rem; background: #111613; }
+  .download { display: inline-flex; align-items: center; color: var(--accent); text-decoration: none; }
+  @media (max-width: 43rem) { .workspace { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>PrivacyGuard</h1>
+    <p class="muted">Lokaler Pilot mit synthetischen Dokumenten</p>
+  </header>
+  <p id="notice" role="status"></p>
+
+  <form id="login" method="post" action="/login" hidden>
+    <h2>Als Bediener anmelden</h2>
+    <p class="muted">Den Schlüssel aus <code>browser-token</code> neben dem Dienst-Socket einfügen.</p>
+    <label for="key">Anmeldeschlüssel</label>
+    <input id="key" type="password" autocomplete="off" required>
+    <button class="primary" type="submit">Anmelden</button>
+  </form>
+
+  <div id="workspace" class="workspace" hidden>
+    <aside>
+      <form id="start-form">
+        <h2>Neuer Auftrag</h2>
+        <label for="documents">Demo-Dokument</label>
+        <select id="documents" disabled></select>
+        <button id="start" class="primary" type="submit" disabled>Auftrag starten</button>
+      </form>
+      <nav aria-labelledby="jobs-heading">
+        <h2 id="jobs-heading">Aufträge</h2>
+        <ul id="jobs"></ul>
+        <p id="empty-jobs" class="muted" hidden>Keine Aufträge vorhanden.</p>
+      </nav>
+    </aside>
+
+    <section id="detail" class="detail" aria-labelledby="detail-heading">
+      <h2 id="detail-heading">Auftragsdetails</h2>
+      <p id="empty-detail" class="muted">Einen Auftrag starten oder aus der Liste öffnen.</p>
+      <div id="job" hidden>
+        <code id="job-id"></code>
+        <p id="status" role="status"></p>
+        <p id="blocked" hidden></p>
+        <p id="redactions" hidden></p>
+        <ul id="fields" aria-label="Offene Freigaben"></ul>
+        <section id="result" aria-labelledby="result-heading" hidden>
+          <h3 id="result-heading">Ergebnisvorschau</h3>
+          <pre id="preview"></pre>
+          <button id="download" class="download" type="button">Text herunterladen</button>
+        </section>
+      </div>
+    </section>
+  </div>
+</main>
+<script>
+  'use strict';
+
+  const byId = (id) => document.getElementById(id);
+  const login = byId('login');
+  const notice = byId('notice');
+  const docs = byId('documents');
+  const start = byId('start');
+  const statuses = {
+    queued: 'In Warteschlange', running: 'In Bearbeitung', needs_approval: 'Freigabe offen',
+    completed: 'Abgeschlossen', failed: 'Fehlgeschlagen',
+  };
+  let signedIn = false;
+  let session = sessionStorage.getItem('privacyguard-session');
+  let documents = [];
+  let jobs = [];
+  let selected = null;
+  let listVersion = '';
+  let detailVersion = '';
+  let queue = Promise.resolve();
+
+  function authHeaders() {
+    return session ? {'Authorization': `Bearer ${session}`} : {};
+  }
+
+  async function request(path, body) {
+    const response = await fetch(path, {
+      method: 'POST', headers: {'Content-Type': 'application/json', ...authHeaders()},
+      body: JSON.stringify(body), cache: 'no-store', credentials: 'omit',
+    });
+    const data = await response.json();
+    if (!data.ok) throw new Error(data.error);
+    return data.result;
+  }
+
+  function run(action) {
+    queue = queue.then(async () => {
+      await action();
+      notice.textContent = '';
+    }).catch((error) => {
+      if (error.message === 'unauthorized') {
+        showSession(false);
+        notice.textContent = 'Anmeldeschlüssel prüfen.';
+      } else {
+        const messages = {
+          service_unavailable: 'Der lokale Auftragsdienst ist nicht erreichbar.',
+          job_unavailable: 'Dieser Auftrag ist nicht mehr verfügbar.',
+          document_unavailable: 'Das Demo-Dokument ist nicht mehr verfügbar. Erneut auswählen.',
+        };
+        notice.textContent = messages[error.message] || 'Der Auftrag konnte nicht bearbeitet werden.';
+      }
+    });
+    return queue;
+  }
+
+  function showSession(active) {
+    signedIn = active;
+    login.hidden = active;
+    byId('workspace').hidden = !active;
+    if (active) return;
+    session = null;
+    sessionStorage.removeItem('privacyguard-session');
+    jobs = [];
+    documents = [];
+    selected = null;
+    docs.replaceChildren();
+    docs.disabled = start.disabled = true;
+    showJobs();
+    clearDetail();
+  }
+
+  function showJobs() {
+    const version = JSON.stringify([jobs, selected]);
+    if (version === listVersion) return;
+    listVersion = version;
+    byId('empty-jobs').hidden = jobs.length > 0;
+    const list = byId('jobs');
+    const focusedJob = list.contains(document.activeElement) ? document.activeElement.dataset.job : null;
+    list.replaceChildren();
+    for (const job of jobs) {
+      const row = document.createElement('li');
+      const button = document.createElement('button');
+      const id = document.createElement('code');
+      id.textContent = job.job_id.slice(0, 8);
+      const status = document.createElement('span');
+      status.textContent = statuses[job.status];
+      button.append(id, status);
+      button.type = 'button';
+      button.dataset.job = job.job_id;
+      button.title = job.job_id;
+      button.setAttribute('aria-current', String(job.job_id === selected));
+      button.addEventListener('click', () => run(() => openJob(job.job_id)));
+      row.append(button);
+      list.append(row);
+      if (job.job_id === focusedJob) button.focus();
+    }
+  }
+
+  function clearDetail() {
+    detailVersion = '';
+    byId('job').hidden = true;
+    byId('empty-detail').hidden = false;
+    byId('fields').replaceChildren();
+    clearPreview();
+  }
+
+  function clearPreview() {
+    byId('preview').textContent = '';
+    byId('result').hidden = true;
+  }
+
+  async function openJob(jobId) {
+    if (selected !== jobId) clearDetail();
+    selected = jobId;
+    showJobs();
+    await showDetail(await request('/api', {op: 'status', job_id: jobId}));
+  }
+
+  async function showDetail(job) {
+    const version = JSON.stringify(job);
+    if (version === detailVersion) return;
+    const wasDeciding = byId('fields').contains(document.activeElement);
+    byId('empty-detail').hidden = true;
+    byId('job').hidden = false;
+    byId('job-id').textContent = job.job_id;
+    byId('status').textContent = statuses[job.status];
+    byId('blocked').hidden = job.blocked.length === 0;
+    byId('blocked').textContent = `Gesperrte Felder: ${job.blocked.join(', ')}`;
+    byId('redactions').hidden = job.redaction_count === 0;
+    byId('redactions').textContent = `Geschwärzte Stellen: ${job.redaction_count}`;
+    const fields = byId('fields');
+    fields.replaceChildren();
+    for (const field of job.pending) {
+      const row = document.createElement('li');
+      const label = document.createElement('strong');
+      label.textContent = field.label;
+      const actions = document.createElement('div');
+      actions.className = 'actions';
+      actions.setAttribute('role', 'group');
+      actions.setAttribute('aria-label', field.label);
+      for (const [decision, caption] of [['approve', 'Freigeben'], ['skip', 'Überspringen']]) {
+        const button = document.createElement('button');
+        if (decision === 'approve') button.className = 'primary';
+        button.type = 'button';
+        button.textContent = caption;
+        button.addEventListener('click', () => {
+          for (const control of actions.children) control.disabled = true;
+          run(async () => {
+            try {
+              const updated = await request('/api', {
+                op: 'decide', job_id: job.job_id, field_id: field.field_id, decision,
+              });
+              if (selected === job.job_id) await showDetail(updated);
+              await refresh();
+            } finally {
+              for (const control of actions.children) control.disabled = false;
+            }
+          });
+        });
+        actions.append(button);
+      }
+      row.append(label, actions);
+      fields.append(row);
+    }
+    if (job.status === 'completed') {
+      const result = await request('/api', {op: 'result', job_id: job.job_id});
+      byId('preview').textContent = result.text;
+      byId('result').hidden = false;
+    } else clearPreview();
+    if (wasDeciding) (fields.querySelector('button') || byId('download')).focus();
+    detailVersion = version;
+  }
+
+  async function refresh() {
+    jobs = await request('/api', {op: 'jobs'});
+    if (selected && !jobs.some((job) => job.job_id === selected)) {
+      selected = null;
+      clearDetail();
+    }
+    showJobs();
+    if (selected) await openJob(selected);
+    const latest = await request('/api', {op: 'documents'});
+    if (JSON.stringify(latest) === JSON.stringify(documents)) return;
+    const mode = documents.find((doc) => doc.document_id === docs.value)?.mode;
+    documents = latest;
+    docs.replaceChildren(...documents.map((doc) => new Option(doc.label, doc.document_id)));
+    const replacement = documents.find((doc) => doc.mode === mode);
+    if (replacement) docs.value = replacement.document_id;
+    docs.disabled = start.disabled = documents.length === 0;
+  }
+
+  login.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const token = byId('key').value.trim();
+    byId('key').value = '';
+    run(async () => {
+      const result = await request('/login', {token});
+      session = result.token;
+      sessionStorage.setItem('privacyguard-session', session);
+      showSession(true);
+      await refresh();
+      docs.focus();
+    });
+  });
+
+  byId('download').addEventListener('click', () => {
+    const jobId = selected;
+    run(async () => {
+      const response = await fetch(`/download/${encodeURIComponent(jobId)}`, {
+        headers: authHeaders(), cache: 'no-store', credentials: 'omit',
+      });
+      if (!response.ok) throw new Error((await response.json()).error);
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(await response.blob());
+      link.download = 'privacyguard-result.txt';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    });
+  });
+
+  byId('start-form').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const doc = documents.find((item) => item.document_id === docs.value);
+    if (!doc || start.disabled) return;
+    start.disabled = true;
+    run(async () => {
+      try {
+        const job = await request('/api', {op: 'start', document_id: doc.document_id, mode: doc.mode});
+        await openJob(job.job_id);
+        await refresh();
+      } finally {
+        start.disabled = false;
+      }
+    });
+  });
+
+  async function poll() {
+    if (signedIn) await run(refresh);
+    setTimeout(poll, 2000);
+  }
+
+  run(async () => {
+    if (!session) return showSession(false);
+    showSession(true);
+    await refresh();
+  }).then(poll);
+</script>
+</body>
+</html>

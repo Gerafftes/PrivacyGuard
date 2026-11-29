@@ -1,0 +1,613 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>PrivacyGuard · Lokaler Chat</title>
+<style>
+  :root {
+    color-scheme: dark;
+    font: 16px/1.55 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    --background: #090d0a;
+    --surface: #101712;
+    --outside: #070a08;
+    --line: #34453a;
+    --text: #d6e4d8;
+    --muted: #a2b5a6;
+    --green: #8ef5a6;
+    --hover: #182a1e;
+    color: var(--text);
+    background: var(--outside);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; }
+  h1, h2, p { margin: 0; }
+  .app {
+    --left: max(.9rem, env(safe-area-inset-left));
+    --right: max(.9rem, env(safe-area-inset-right));
+    max-width: 40rem;
+    height: 100vh;
+    height: 100dvh;
+    margin-inline: auto;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    background: var(--background);
+  }
+  header, .composer { padding-inline: var(--left) var(--right); background: var(--surface); }
+  header {
+    padding-top: max(.45rem, env(safe-area-inset-top));
+    padding-bottom: .45rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: .5rem;
+    border-bottom: 1px solid var(--line);
+  }
+  h1, h2 { font-size: 1rem; color: var(--green); }
+  .muted { color: var(--muted); font-size: .78rem; }
+  .actions { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: .65rem; }
+  button {
+    font: inherit;
+    font-size: .82rem;
+    font-weight: 650;
+    min-height: 44px;
+    padding: .36rem .6rem;
+    border: 1px solid transparent;
+    border-radius: 2px;
+    color: var(--green);
+    background: transparent;
+    cursor: pointer;
+  }
+  button:hover { background: var(--hover); border-color: var(--line); }
+  button::before { content: "["; }
+  button::after { content: "]"; }
+  .primary { color: var(--background); background: var(--green); border-color: var(--green); }
+  .primary:hover { color: var(--green); background: var(--hover); border-color: var(--green); }
+  :focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
+  #messages { min-height: 0; overflow: auto; padding: .9rem var(--right) 1rem var(--left); }
+  article { padding: .55rem 0; }
+  article + article { border-top: 1px solid var(--line); }
+  article strong { display: block; margin-bottom: .15rem; font-size: .79rem; color: var(--green); }
+  article[data-role="user"] strong { color: var(--muted); }
+  article button { margin: .22rem .22rem 0 0; }
+  pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; margin: 0; }
+  .redaction { filter: blur(.16em); }
+  .review { margin-block: .45rem .2rem; border: 1px solid var(--line); background: var(--surface); }
+  .review > h2, .review-row, .redaction-pane { padding: .65rem .75rem; }
+  .review-row, .redaction-pane { border-top: 1px solid var(--line); }
+  .review-field { display: flex; justify-content: space-between; align-items: baseline; gap: .65rem; }
+  .review-field h3 { margin: 0; font-size: .9rem; overflow-wrap: anywhere; }
+  .review-policy { flex-shrink: 0; font-size: .78rem; color: var(--muted); }
+  .review-value { margin-top: .16rem; overflow-wrap: anywhere; }
+  .review-row .actions { margin-top: .3rem; }
+  .review-row .actions button { margin: 0; }
+  .redaction-pane pre { margin-top: .5rem; }
+  .redaction-pane summary { display: list-item; padding-block: .55rem; cursor: pointer; color: var(--green); }
+  .redaction-pane mark { color: inherit; background: var(--hover); text-decoration: underline; }
+  .composer {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: .35rem;
+    align-items: end;
+    border-top: 1px solid var(--line);
+    padding-top: .45rem;
+    padding-bottom: max(.45rem, env(safe-area-inset-bottom));
+  }
+  .prompt-mark { color: var(--green); align-self: end; padding-bottom: .6rem; }
+  textarea {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    padding: .55rem .4rem;
+    border: 1px solid var(--line);
+    border-radius: 2px;
+    color: var(--text);
+    background: var(--background);
+    font: inherit;
+    resize: vertical;
+    caret-color: var(--green);
+  }
+  textarea::placeholder { color: var(--muted); }
+  #document { min-height: 44px; max-height: 28dvh; border-color: transparent; background: transparent; resize: none; }
+  dialog {
+    width: min(100%, 40rem);
+    max-width: none;
+    max-height: 88dvh;
+    margin: auto auto 0;
+    padding: .9rem .9rem max(.9rem, env(safe-area-inset-bottom));
+    border: 1px solid var(--line);
+    border-top: 2px solid var(--green);
+    color: var(--text);
+    background: var(--surface);
+  }
+  dialog::backdrop { background: #000b; }
+  .sheet-header { display: flex; justify-content: space-between; align-items: center; gap: .6rem; margin-bottom: .45rem; }
+  #vault { min-height: 10rem; margin: .65rem 0; }
+  .check { display: flex; align-items: start; gap: .4rem; font-size: .88rem; }
+  .check input { margin-top: .35rem; accent-color: var(--green); }
+  output { display: block; min-height: 1.4em; margin-top: .4rem; font-size: .88rem; color: var(--muted); }
+  @media (min-width: 44rem) {
+    .app { height: min(52rem, calc(100dvh - 2rem)); margin-block: 1rem; border: 1px solid var(--line); }
+    dialog { margin: auto; }
+  }
+</style>
+</head>
+<body>
+<main class="app">
+  <header>
+    <div><h1>PrivacyGuard</h1><p class="muted">offline · lokale Demo</p></div>
+    <button id="admin-open" type="button">Tresor</button>
+  </header>
+  <div id="messages" role="log" aria-label="Chatverlauf" tabindex="0"></div>
+  <form id="chat-form" class="composer">
+    <span class="prompt-mark" aria-hidden="true">&gt;</span>
+    <textarea id="document" aria-label="Nachricht" placeholder="Dokument einfügen …" rows="1" required></textarea>
+    <button class="primary" type="submit">Senden</button>
+  </form>
+</main>
+<dialog id="admin" aria-labelledby="vault-title">
+  <div class="sheet-header">
+    <h2 id="vault-title">Tresor · <code>agent.md</code></h2>
+    <button id="admin-close" type="button">Schließen</button>
+  </div>
+  <p id="vault-help" class="muted"><code>[auto]</code> übernimmt · <code>[ask]</code> fragt nach · <code>[never]</code> sperrt</p>
+  <form id="vault-form">
+    <textarea id="vault" aria-label="agent.md bearbeiten" aria-describedby="vault-help" autocomplete="off" spellcheck="false" placeholder="- Name: Mira Beispiel [auto]&#10;- E-Mail: mira@example.test [ask]&#10;- IBAN [never]"></textarea>
+    <label class="check"><input id="remember" type="checkbox"> Unverschlüsselt in diesem Browser speichern</label>
+    <div class="actions"><button class="primary" type="submit">Speichern</button></div>
+    <output id="vault-status" aria-live="polite"></output>
+  </form>
+</dialog>
+<script>
+const element = id => document.getElementById(id);
+const useModel = document.body.dataset.model === "s1";
+const storageKey = "privacyguard-demo-agent-md";
+const demoVault = "- Name: Mira Beispiel [auto]\n- Nettoeinkommen: 2.450 EUR [ask]\n- IBAN [never]";
+const examples = {
+  redact: "Gehaltsabrechnung · April\n\nName: Mira Beispiel\nAdresse: Musterweg 4, 10115 Berlin\nNettoeinkommen: 2.450 EUR\nPersonalabteilung: personal@example.test",
+  fill_form: "Mieterselbstauskunft\n\nName: ___\nNettoeinkommen: ___\nIBAN: ___",
+};
+const questions = [
+  { field: "Name", prompt: "Wie heißt du?", policy: "auto" },
+  { field: "E-Mail", prompt: "Welche E-Mail-Adresse möchtest du hinterlegen?", policy: "ask" },
+  { field: "Telefon", prompt: "Welche Telefonnummer möchtest du hinterlegen?", policy: "ask" },
+  { field: "IBAN", prompt: "Soll ich das Feld IBAN grundsätzlich beim Ausfüllen sperren?", policy: "never" },
+];
+
+const fieldKey = field => field.trim().toLocaleLowerCase("de");
+let vault = new Map();
+let vaultVersion = 0;
+let setup;
+let processing = false;
+
+function parseVault(markdown) {
+  const entries = new Map();
+  for (const [index, line] of markdown.split(/\r?\n/).entries()) {
+    if (!line.trim()) continue;
+    const match = line.match(/^\s*-\s+([^:\[\]]+?)(?::\s*(.*?))?\s+\[(auto|ask|never)\]\s*$/);
+    if (!match || !match[1].trim() || (match[3] !== "never" && !match[2]?.trim())) {
+      throw new Error(`Zeile ${index + 1} prüfen. Beispiel: - Name: Mira Beispiel [auto]`);
+    }
+    const [, field, value = "", policy] = match;
+    const key = fieldKey(field);
+    if (entries.has(key)) throw new Error(`Zeile ${index + 1} enthält ein doppeltes Feld.`);
+    entries.set(key, { field: field.trim(), value: policy === "never" ? "" : value.trim(), policy });
+  }
+  return entries;
+}
+
+function writeVault(entries) {
+  return [...entries.values()].map(({ field, value, policy }) =>
+    `- ${field}${value ? `: ${value}` : ""} [${policy}]`).join("\n");
+}
+
+function findRedactions(text, entries) {
+  // shortcut: Textmuster und Tresorwerte für den PoC, lokale PII-Erkennung für freie Texte ergänzen.
+  const patterns = [
+    /[\p{L}\d.!#$%&'*+/=?^_`{|}~-]+@[\p{L}\d-]+(?:\.[\p{L}\d-]+)+/gu,
+    /\b[A-Z]{2}\d{2}(?:[ ]?[A-Z\d]{4}){3,7}(?:[ ]?[A-Z\d]{1,3})?\b/g,
+    /\b(?:Telefon(?:nummer)?|Tel\.)(?:[ \t]*:[ \t]*|[ \t]+)(?<value>\+?\d[\d()/ \t-]*\d)(?=[ \t]*(?:[,;.!?\r\n]|$))/giu,
+    /\bInhaber(?:in)?(?:[ \t]*:[ \t]*|[ \t]+)(?<value>\p{Lu}[\p{L}\p{M}’'-]*(?:[ \t]+\p{Lu}[\p{L}\p{M}’'-]*)+)(?=[ \t]*(?:[,;.!?\r\n]|$))/gu,
+    /(?:^|[,;][ \t]+)(?:Anschrift[ \t]+)?(?<value>(?:[\p{L}\p{M}’'.-]+[ \t]+){0,4}[\p{L}\p{M}’'.-]*(?:straße|strasse|str\.|allee|damm|weg|platz|ring|ufer|gasse|chaussee)[ \t]+\d{1,5}[a-z]?,[ \t]+\d{5}[ \t]+[\p{L}\p{M}’'-]+(?:[ \t]+[\p{L}\p{M}’'-]+)*)(?=[ \t]*(?:[,;.!?\r\n]|$))/gimu,
+    /^[\t ]*(?:(?:vollständiger[\t ]+)?name|vorname|nachname|full name|adresse|anschrift|address|(?:netto|brutto)einkommen|gehalt|salary|geburtsdatum|date of birth|telefon(?:nummer)?|phone|e-mail|iban|steuer-id|tax id)[\t ]*:[\t ]*(?<value>[^\r\n]+)$/gimu,
+  ];
+  const mask = Array(text.length).fill(false);
+  for (const pattern of patterns) {
+    for (const match of text.matchAll(pattern)) {
+      const value = match.groups?.value ?? match[0];
+      const start = match.index + match[0].length - value.length;
+      mask.fill(true, start, start + value.length);
+    }
+  }
+  for (const { value } of entries.values()) {
+    if (!value) continue;
+    for (let index = text.indexOf(value); index !== -1; index = text.indexOf(value, index + 1)) {
+      mask.fill(true, index, index + value.length);
+    }
+  }
+  const ranges = [];
+  for (let start = mask.indexOf(true); start !== -1;) {
+    let end = start + 1;
+    while (mask[end]) end++;
+    ranges.push({ start, end });
+    start = mask.indexOf(true, end);
+  }
+  return ranges;
+}
+
+function renderRedaction(text, ranges, original = false) {
+  const preview = document.createDocumentFragment();
+  let cursor = 0;
+  for (const { start, end } of ranges) {
+    preview.append(text.slice(cursor, start));
+    const location = document.createElement(original ? "mark" : "span");
+    if (original) {
+      location.textContent = text.slice(start, end);
+    } else {
+      location.className = "redaction";
+      location.setAttribute("role", "img");
+      location.setAttribute("aria-label", "Geschwärzt");
+      location.textContent = "█".repeat(end - start);
+    }
+    preview.append(location);
+    cursor = end;
+  }
+  preview.append(text.slice(cursor));
+  return preview;
+}
+
+function findFields(text, entries) {
+  const fields = new Map();
+  for (const line of text.split(/\r?\n/)) {
+    const match = line.match(/^\s*(?:[-*]\s+)?([^:\[\]]+?)\s*(?::\s*([_\.\-… ]*)|(\[\s*\]))\s*$/);
+    if (!match) continue;
+    const [, label, placeholder, brackets] = match;
+    const key = fieldKey(label);
+    const entry = entries.get(key);
+    if (key && !fields.has(key) && (entry || placeholder?.trim() || brackets)) {
+      fields.set(key, { label: label.trim(), entry });
+    }
+  }
+  return [...fields.values()];
+}
+
+function post(role, content) {
+  const article = document.createElement("article");
+  article.dataset.role = role;
+  const name = document.createElement("strong");
+  name.textContent = role === "user" ? "Du" : "PrivacyGuard";
+  const isText = typeof content === "string";
+  const body = isText ? document.createElement("pre") : content;
+  if (isText) body.textContent = content;
+  article.append(name, body);
+  const log = element("messages");
+  log.append(article);
+  if (isText) {
+    log.scrollTop = log.scrollHeight;
+  } else {
+    body.tabIndex = -1;
+    body.focus({ preventScroll: true });
+    article.scrollIntoView({ block: "start" });
+  }
+  return article;
+}
+
+function reviewPanel(title) {
+  const panel = document.createElement("section");
+  panel.className = "review";
+  panel.setAttribute("aria-label", title);
+  const heading = document.createElement("h2");
+  heading.textContent = title;
+  panel.append(heading);
+  return panel;
+}
+
+function postForm(text, answer) {
+  const fields = findFields(text, vault);
+  if (!fields.length) {
+    post("assistant", "Keine leeren Felder gefunden. Füge das Formular als Text ein, zum Beispiel „Name: ___“.");
+    return;
+  }
+  const version = vaultVersion;
+  const panel = reviewPanel("Formularprüfung");
+  for (let { label, entry } of fields) {
+    if (answer && entry?.policy !== "never") {
+      entry = Object.hasOwn(answer.fills, label) ? { policy: "auto", value: answer.fills[label] }
+        : Object.hasOwn(answer.ask_confirm, label) ? { policy: "ask", value: answer.ask_confirm[label] }
+        : answer.blocked.includes(label) ? { policy: "never" }
+        : undefined;
+    }
+    const row = document.createElement("div");
+    row.className = "review-row";
+    const header = document.createElement("div");
+    header.className = "review-field";
+    const field = document.createElement("h3");
+    field.textContent = label;
+    header.append(field);
+    if (entry) {
+      const badge = document.createElement("span");
+      badge.className = "review-policy";
+      badge.textContent = `[${entry.policy}]`;
+      header.append(badge);
+    }
+    const result = document.createElement("p");
+    result.className = "review-value";
+    result.textContent = !entry ? "Leer · kein Tresorwert" : {
+      auto: entry.value,
+      ask: "Freigabe offen",
+      never: "Gesperrt",
+    }[entry.policy];
+    row.append(header, result);
+    if (entry?.policy === "ask") {
+      const actions = document.createElement("div");
+      actions.className = "actions";
+      for (const [action, approved] of [["Freigeben", true], ["Überspringen", false]]) {
+        const button = addAction(actions, action, () => {
+          result.textContent = version !== vaultVersion
+            ? "Tresor geändert · Formular erneut senden"
+            : approved ? `Freigegeben · ${entry.value}` : "Übersprungen";
+          result.tabIndex = -1;
+          result.focus({ preventScroll: true });
+          actions.remove();
+        });
+        button.setAttribute("aria-label", `${label} ${action.toLocaleLowerCase("de")}`);
+        if (approved) button.className = "primary";
+      }
+      row.append(actions);
+    }
+    panel.append(row);
+  }
+  post("assistant", panel);
+}
+
+function redactionRanges(text, redactions) {
+  const ranges = [];
+  let offset = 0;
+  for (const { text: span } of redactions) {
+    const start = text.indexOf(span, offset);
+    if (start < 0) throw new Error("Ungültige Schwärzungsstelle");
+    const end = start + span.length;
+    const previous = ranges.at(-1);
+    if (previous && start < previous.end) previous.end = Math.max(previous.end, end);
+    else ranges.push({ start, end });
+    offset = start + 1;
+  }
+  return ranges;
+}
+
+function postRedaction(text, answer) {
+  const ruleRanges = findRedactions(text, vault);
+  const ranges = answer ? redactionRanges(text, answer.redactions) : ruleRanges;
+  const panel = reviewPanel("Schwärzungsprüfung");
+  const preview = document.createElement("div");
+  preview.className = "redaction-pane";
+  const status = document.createElement("p");
+  status.className = "muted";
+  status.textContent = ranges.length
+    ? `Geschwärzte Vorschau · ${ranges.length} ${ranges.length === 1 ? "Fundstelle" : "Fundstellen"} · bitte prüfen`
+    : answer ? "Das lokale Modell hat keine Fundstellen erkannt." : "Die lokalen Regeln haben keine Fundstellen erkannt.";
+  if (answer && ruleRanges.some(rule => !ranges.some(range => range.start <= rule.start && range.end >= rule.end))) {
+    status.textContent += " Weitere mögliche Fundstellen im Original prüfen.";
+  }
+  preview.append(status);
+  if (ranges.length) {
+    const output = document.createElement("pre");
+    output.append(renderRedaction(text, ranges));
+    preview.append(output);
+  }
+
+  const comparison = document.createElement("details");
+  comparison.className = "redaction-pane";
+  const summary = document.createElement("summary");
+  summary.textContent = "Original vergleichen";
+  const original = document.createElement("pre");
+  comparison.ontoggle = () => {
+    original.replaceChildren();
+    if (comparison.open) original.append(renderRedaction(text, ranges, true));
+  };
+  comparison.append(summary, original);
+  panel.append(preview, comparison);
+  post("assistant", panel);
+}
+
+function saveVault(markdown) {
+  try {
+    vault = parseVault(markdown);
+  } catch (error) {
+    element("vault-status").textContent = error.message;
+    return false;
+  }
+  vaultVersion++;
+  element("vault").value = writeVault(vault);
+  const remember = element("remember").checked;
+  try {
+    if (remember) localStorage.setItem(storageKey, element("vault").value);
+    else localStorage.removeItem(storageKey);
+    element("vault-status").textContent = `${vault.size} Felder · ${remember ? "im Browser gespeichert" : "für diese Sitzung aktiv"}.`;
+  } catch {
+    element("vault-status").textContent = "Browserspeicher nicht verfügbar. Tresor ist für diese Sitzung aktiv.";
+  }
+  return true;
+}
+
+function addAction(container, label, action) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = label;
+  button.onclick = action;
+  container.append(button);
+  return button;
+}
+
+function askSetupQuestion() {
+  const { field, prompt, policy } = questions[setup.index];
+  const hint = policy === "never"
+    ? "Für die Sperre brauche ich keine Kontonummer."
+    : policy === "auto" ? "Ich darf diesen Wert beim Ausfüllen automatisch übernehmen." : "Vor der Übernahme frage ich dich.";
+  const article = post("assistant", `${setup.index + 1}/${questions.length} · ${prompt}\n${hint}`);
+  const actions = document.createElement("div");
+  setup.actions = actions;
+  if (policy === "never") addAction(actions, "IBAN sperren", () => answerSetup("sperren"));
+  addAction(actions, "Überspringen", () => answerSetup("überspringen"));
+  addAction(actions, "Abbrechen", () => answerSetup("abbrechen"));
+  article.append(actions);
+  element("messages").scrollTop = element("messages").scrollHeight;
+  const input = element("document");
+  input.placeholder = "Deine Antwort …";
+  input.focus();
+}
+
+function answerSetup(answer) {
+  if (!setup) return;
+  const command = answer.toLocaleLowerCase("de");
+  const { field, policy } = questions[setup.index];
+  if (command === "abbrechen") {
+    setup.actions.remove();
+    setup = undefined;
+    element("document").placeholder = "Dokument einfügen …";
+    post("assistant", "Setup abgebrochen.");
+    return;
+  }
+  if (command !== "überspringen") {
+    if (policy === "never" && command !== "sperren" && command !== "ja") {
+      post("assistant", "Antworte mit „sperren“ oder überspringe die Frage.");
+      return;
+    }
+    if (/[\r\n]/.test(answer)) {
+      post("assistant", "Gib für dieses Feld bitte einen Wert in einer Zeile ein.");
+      return;
+    }
+    setup.entries.set(fieldKey(field), { field, value: policy === "never" ? "" : answer, policy });
+  }
+  setup.actions.remove();
+  post("user", command === "überspringen" ? "Überspringen" : policy === "never" ? "IBAN sperren" : `${field} eingetragen`);
+  setup.index++;
+  if (setup.index < questions.length) {
+    askSetupQuestion();
+    return;
+  }
+  const markdown = writeVault(setup.entries);
+  setup = undefined;
+  element("vault").value = markdown;
+  saveVault(markdown);
+  element("document").placeholder = "Dokument einfügen …";
+  post("assistant", "Setup fertig. Füge dein Dokument oder Formular ein. Deine Felder kannst du jederzeit im Tresor bearbeiten.");
+}
+
+function startSetup() {
+  if (setup || processing) return;
+  setup = { index: 0, entries: new Map(vault) };
+  post("user", "Tresor einrichten");
+  askSetupQuestion();
+}
+
+async function processDocument(text) {
+  if (processing) return;
+  const explicit = text.match(/^(schwärzen|ausfüllen)[ \t]*:[ \t]*\n([\s\S]+)$/iu);
+  const target = explicit?.[2] ?? text;
+  const form = explicit
+    ? explicit[1].toLocaleLowerCase("de") === "ausfüllen"
+    : target.split(/\r?\n/).some(line => /^(?:[^:\r\n]+:\s*(?:_{2,}|\.{3,}|…)|[^:\r\n]+\[ *\])\s*$/.test(line));
+  post("user", form ? text : "Dokument zum Schwärzen");
+  if (!useModel) {
+    if (form) postForm(target);
+    else postRedaction(target);
+    return;
+  }
+
+  processing = true;
+  const version = vaultVersion;
+  const send = element("chat-form").querySelector("button[type=submit]");
+  send.disabled = true;
+  const pending = post("assistant", "Das lokale Modell prüft das Dokument …");
+  try {
+    const response = await fetch("/api/predict", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mode: form ? "fill_form" : "redact", vault: writeVault(vault), target }),
+    });
+    const answer = await response.json();
+    if (version !== vaultVersion) {
+      post("assistant", "Tresor geändert · Dokument erneut senden");
+      return;
+    }
+    if (answer.injection_detected === true) post("assistant", "Verdächtige Anweisung im Dokument erkannt.");
+    if (!response.ok) throw new Error("Ungültige lokale Modellantwort");
+    if (form) postForm(target, answer);
+    else postRedaction(target, answer);
+  } catch {
+    post("assistant", "Die lokale Modellprüfung ist fehlgeschlagen.");
+  } finally {
+    pending.remove();
+    send.disabled = false;
+    processing = false;
+  }
+}
+
+element("chat-form").onsubmit = event => {
+  event.preventDefault();
+  const input = element("document");
+  const text = input.value;
+  if (!text.trim() || processing) return;
+  input.value = "";
+  if (setup) answerSetup(text.trim());
+  else if (/^(setup|tresor einrichten)$/iu.test(text.trim())) startSetup();
+  else {
+    processDocument(text);
+    return;
+  }
+  input.focus();
+};
+
+element("document").onkeydown = event => {
+  if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+    event.preventDefault();
+    element("chat-form").requestSubmit();
+  }
+};
+
+element("admin-open").onclick = () => element("admin").showModal();
+element("admin-close").onclick = () => element("admin").close();
+element("vault-form").onsubmit = event => {
+  event.preventDefault();
+  if (!saveVault(element("vault").value)) return;
+  if (setup) {
+    setup.actions.remove();
+    setup = undefined;
+    element("document").placeholder = "Dokument einfügen …";
+  }
+  element("admin").close();
+  post("assistant", "Tresor aktualisiert.");
+};
+
+try {
+  const stored = localStorage.getItem(storageKey);
+  if (stored !== null) {
+    vault = parseVault(stored);
+    element("vault").value = writeVault(vault);
+    element("remember").checked = true;
+    element("vault-status").textContent = `${vault.size} gespeicherte Felder geladen.`;
+  }
+} catch {
+  element("vault-status").textContent = "Gespeicherter Tresor konnte nicht geladen werden.";
+}
+
+const greeting = post("assistant", "Füge ein Dokument ein. Ich schwärze erkannte Daten oder fülle leere Formularfelder aus deinem Tresor.");
+addAction(greeting, "Tresor einrichten", startSetup);
+addAction(greeting, "Schwärzung testen", () => {
+  if (!setup) processDocument(examples.redact);
+});
+addAction(greeting, "Formular testen", () => {
+  if (setup || processing) return;
+  if (!vault.size && !element("vault").value.trim()) {
+    vault = parseVault(demoVault);
+    vaultVersion++;
+    element("vault").value = demoVault;
+    post("assistant", "Für dieses Beispiel habe ich fiktive Tresordaten für die Sitzung geladen.");
+  }
+  processDocument(examples.fill_form);
+});
+</script>
+</body>
+</html>
