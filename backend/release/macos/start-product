@@ -1,0 +1,62 @@
+#!/bin/sh
+set -eu
+product_dir=$(cd "$(dirname "$0")" && pwd -P)
+native=$(cd "$product_dir/../bin" && pwd -P)
+runtime_parent=${PRIVACYGUARD_RUNTIME_PARENT:-/tmp}
+runtime=$(mktemp -d "$runtime_parent/pg-pdf-rc.XXXXXX")
+runtime=$(cd "$runtime" && pwd -P)
+cleanup() {
+    trap '' INT TERM
+    for child in "${gateway_pid:-}" "${daemon_pid:-}" "${model_pid:-}"; do
+        if [ -n "$child" ]; then
+            kill "$child" 2>/dev/null || true
+            wait "$child" 2>/dev/null || true
+        fi
+    done
+    rm -rf -- "$runtime"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+PRIVACYGUARD_MODEL_PORT=${PRIVACYGUARD_MODEL_PORT:-19766}
+PRIVACYGUARD_MODEL_PROMPT="$PRIVACYGUARD_SYSTEM_PROMPT"
+export PRIVACYGUARD_MODEL_PORT PRIVACYGUARD_MODEL_PROMPT
+case "$PRIVACYGUARD_MODEL_PORT" in
+    ''|*[!0-9]*) echo 'Invalid model port.' >&2; exit 2 ;;
+esac
+if [ "$PRIVACYGUARD_MODEL_PORT" -lt 1 ] || [ "$PRIVACYGUARD_MODEL_PORT" -gt 65535 ]; then
+    echo 'Invalid model port.' >&2; exit 2
+fi
+if curl -q --noproxy '*' -s --max-time 1 "http://127.0.0.1:$PRIVACYGUARD_MODEL_PORT/health" >/dev/null 2>&1; then
+    echo 'Local model port already in use.' >&2; exit 1
+fi
+"$PRIVACYGUARD_LLAMA_SERVER" --offline --no-ui --model "$PRIVACYGUARD_MODEL" \
+    --alias privacyguard-s1 --host 127.0.0.1 --port "$PRIVACYGUARD_MODEL_PORT" \
+    --ctx-size 8192 --parallel 1 --jinja --chat-template-file "$PRIVACYGUARD_CHAT_TEMPLATE" \
+    --chat-template-kwargs '{"enable_thinking":false}' --no-cache-prompt --device none --n-gpu-layers 0 \
+    > "$runtime/model.log" 2>&1 &
+model_pid=$!
+tries=0
+until curl -q --noproxy '*' -fs --max-time 1 "http://127.0.0.1:$PRIVACYGUARD_MODEL_PORT/health" >/dev/null 2>&1; do
+    if [ "$tries" -ge 60 ] || ! kill -0 "$model_pid" 2>/dev/null; then
+        tail -n 12 "$runtime/model.log" >&2
+        exit 1
+    fi
+    tries=$((tries + 1))
+    sleep 1
+done
+kill -0 "$model_pid" 2>/dev/null
+"$native/privacyguardd" "$product_dir/fixtures/d2.json" "$runtime/operator.sock" "${PRIVACYGUARD_MCP_PORT:-0}" &
+daemon_pid=$!
+tries=0
+until [ -S "$runtime/operator.sock" ]; do
+    if [ "$tries" -ge 20 ] || ! kill -0 "$daemon_pid" 2>/dev/null; then
+        echo 'PrivacyGuard daemon did not start.' >&2; exit 1
+    fi
+    tries=$((tries + 1))
+    sleep 1
+done
+printf 'Zugangscode-Datei %s\n' "$runtime/browser-token"
+"$native/privacyguard-pdf-gateway" "$runtime/operator.sock" "$product_dir/app" "$runtime/browser-token" "$product_dir/fixtures" &
+gateway_pid=$!
+wait "$gateway_pid"

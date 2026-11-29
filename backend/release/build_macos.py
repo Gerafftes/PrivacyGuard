@@ -1,4 +1,4 @@
-"""Build an Apple Silicon release archive and its matching Homebrew formula."""
+"""Build an Apple Silicon release archive and its matching Homebrew definition."""
 import argparse
 import hashlib
 from pathlib import Path
@@ -10,8 +10,9 @@ from models import load_manifest
 HERE = Path(__file__).resolve().parent
 BACKEND = HERE.parent
 REPOSITORY = "https://github.com/Gerafftes/PrivacyGuard"
+TAP_REPOSITORY = "https://github.com/Gerafftes/homebrew-privacyguard"
 BINARIES = ("privacyguardd", "privacyguard-mcp", "privacyguardctl")
-PRODUCT_ROOT = {"app", "runtime", "start-product", "model-manifest.json"}
+PRODUCT_ROOT = {"app", "fixtures", "licenses", "runtime", "start-product", "model-manifest.json"}
 
 
 def product_files(root):
@@ -78,6 +79,35 @@ end
 '''
 
 
+def cask(tag, asset, digest):
+    return f'''cask "privacyguard" do
+  version "{tag[1:]}"
+  sha256 "{digest}"
+
+  url "{TAP_REPOSITORY}/releases/download/v#{{version}}/{asset}"
+  name "PrivacyGuard"
+  desc "Local PDF redaction and form filling with browser review and MCP"
+  homepage "{TAP_REPOSITORY}"
+
+  depends_on arch: :arm64
+  depends_on macos: :sonoma
+  depends_on formula: "python@3.12"
+
+  command_wrapper "privacyguard", content: <<~SH
+    #!/bin/sh
+    export PRIVACYGUARD_EXECUTABLE="#{{HOMEBREW_PREFIX}}/bin/privacyguard"
+    exec "#{{HOMEBREW_PREFIX}}/opt/python@3.12/bin/python3.12" -E -B "#{{staged_path}}/privacyguard/privacyguard.py" "$@"
+  SH
+
+  caveats <<~EOS
+    Run privacyguard setup, then privacyguard start.
+    Use privacyguard setup codex or privacyguard setup claude to also register MCP.
+    Corresponding source: {TAP_REPOSITORY}/releases/tag/{tag}
+  EOS
+end
+'''
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--tag", required=True, help="GitHub release tag, for example v0.1.0")
@@ -88,7 +118,8 @@ def main():
         parser.error("Use a version tag like v0.1.0.")
     members = {name: HERE / name for name in ("privacyguard", "privacyguard.py", "models.py", "demo-fixtures.json")}
     members.update({name: BACKEND / name for name in ("browser.py", "pilot.html", "macos-mcp.sb")})
-    for name in BINARIES:
+    binaries = (*BINARIES, "privacyguard-pdf-gateway") if args.product else BINARIES
+    for name in binaries:
         source = BACKEND / "target/release" / name
         if not source.is_file():
             parser.error("Build the release binaries from backend/Cargo.toml first.")
@@ -109,10 +140,14 @@ def main():
     with archive.open("rb") as stream:
         digest = hashlib.file_digest(stream, "sha256").hexdigest()
     (args.out / "SHA256SUMS").write_text(f"{digest}  {asset}\n", encoding="ascii")
-    tap = args.out / "homebrew-privacyguard/Formula"
+    if args.product:
+        tap = args.out / "homebrew-privacyguard/Casks"
+        definition = cask(args.tag, asset, digest)
+    else:
+        tap = args.out / "homebrew-privacyguard/Formula"
+        definition = formula(args.tag, asset, digest, False)
     tap.mkdir(parents=True)
-    (tap / "privacyguard.rb").write_text(formula(args.tag, asset, digest, args.product is not None),
-                                        encoding="utf-8")
+    (tap / "privacyguard.rb").write_text(definition, encoding="utf-8")
     print(archive)
 
 

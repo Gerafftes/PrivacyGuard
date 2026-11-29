@@ -40,7 +40,7 @@ function words(lang: Language) {
     terms: 'Begriffe schwärzen', termHint: 'Ein exakter Begriff pro Zeile.',
     readonly: 'Schreibgeschützt', manual: 'Bearbeitung bestätigen und registrieren',
     model: 'Für lokalen Modelllauf registrieren', registered: 'PDF registriert. Starte den Auftrag unter Dokumente.',
-    docs: 'Dokumente', jobs: 'Aufträge', start: 'Auftrag starten', refresh: 'Aktualisieren',
+    docs: 'Dokumente', jobs: 'Aufträge', documentId: 'Dokument-ID', jobId: 'Auftrags-ID', start: 'Auftrag starten', refresh: 'Aktualisieren',
     noJobs: 'Aufträge erscheinen hier, sobald du einen startest.',
     approve: 'Freigeben', skip: 'Überspringen', blocked: 'Gesperrt',
     result: 'Geprüftes Ergebnis', download: 'Geprüftes PDF herunterladen',
@@ -67,7 +67,7 @@ function words(lang: Language) {
     terms: 'Terms to redact', termHint: 'Enter one exact term per line.',
     readonly: 'Read only', manual: 'Confirm edits and register',
     model: 'Register for local inference', registered: 'PDF registered. Start the job under Documents.',
-    docs: 'Documents', jobs: 'Jobs', start: 'Start job', refresh: 'Refresh',
+    docs: 'Documents', jobs: 'Jobs', documentId: 'Document ID', jobId: 'Job ID', start: 'Start job', refresh: 'Refresh',
     noJobs: 'Jobs appear here after you start one.',
     approve: 'Approve', skip: 'Skip', blocked: 'Blocked',
     result: 'Verified result', download: 'Download verified PDF',
@@ -361,7 +361,10 @@ export default function PdfWorkspace({ lang, token, onSessionExpired }: Props) {
             </div>
             {docs.map(entry => (
               <div key={entry.document_id} className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--bc-border)] pt-2">
-                <span className="text-sm break-words">{entry.label}</span>
+                <div className="min-w-0">
+                  <span className="text-sm break-words">{entry.label}</span>
+                  <p className="text-xs">{t.documentId} <code className="select-all break-all">{entry.document_id}</code></p>
+                </div>
                 <button type="button" className={control} disabled={busy} aria-label={`${t.start}: ${entry.label}`}
                   onClick={() => start(entry)}>{t.start}</button>
               </div>
@@ -380,6 +383,7 @@ export default function PdfWorkspace({ lang, token, onSessionExpired }: Props) {
             </div>
             {job && <div className="space-y-3 border-t border-[var(--bc-border)] pt-3">
               <div role="status"><h3 className={label}>{t.status[job.status]}</h3></div>
+              <p className="text-xs">{t.jobId} <code className="select-all break-all">{job.job_id}</code></p>
               {job.error && <p role="alert" className="text-sm">{t.error[job.error] ?? t.generic}</p>}
               {job.blocked.map((name, index) => <p key={index} className="text-sm">{name} · {t.blocked}</p>)}
               {job.status === 'needs_approval' && job.pending.map(item => (
