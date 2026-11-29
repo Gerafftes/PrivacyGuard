@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://youtu.be/eLX2YbvIyY4">Watch the demo</a>
+  <a href="https://youtu.be/eLX2YbvIyY4">How it works</a>
 </p>
 
 <p align="center">
