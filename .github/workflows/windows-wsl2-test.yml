@@ -1,0 +1,43 @@
+name: Windows WSL2 test package
+
+on:
+  push:
+    branches: [release/windows-wsl2-test]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bundle:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      RUSTUP_TOOLCHAIN: 1.96.0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.23.4
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential clang libclang-dev pkg-config python3 zip unzip qpdf curl libgomp1
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+      - name: Build the WSL2 package
+        run: bash backend/windows/build-test-package.sh "$RUNNER_TEMP/privacyguard-bundle"
+      - name: Verify the extracted package and PDF workflow
+        run: |
+          output="$RUNNER_TEMP/privacyguard-bundle"
+          mkdir -p "$RUNNER_TEMP/privacyguard-check"
+          (cd "$output" && sha256sum -c SHA256SUMS)
+          unzip -q "$output/privacyguard-windows-wsl2-test.zip" -d "$RUNNER_TEMP/privacyguard-check"
+          bundle="$RUNNER_TEMP/privacyguard-check/privacyguard-windows-wsl2-test"
+          python3 backend/windows/check-test-package.py "$bundle"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: privacyguard-windows-wsl2-test
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/privacyguard-bundle/privacyguard-windows-wsl2-test.zip
+            ${{ runner.temp }}/privacyguard-bundle/SHA256SUMS

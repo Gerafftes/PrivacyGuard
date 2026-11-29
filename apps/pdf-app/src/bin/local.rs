@@ -24,7 +24,8 @@ use uuid::Uuid;
 #[path = "local/import.rs"]
 mod import;
 
-const CSP: &str = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'";
+const LEGACY_CSP: &str = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'";
+const WORKSPACE_CSP: &str = "default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'";
 const PDF_LIMIT: u64 = 4 * 1024 * 1024;
 
 struct Gateway {
@@ -33,6 +34,7 @@ struct Gateway {
     bootstrap: String,
     session: String,
     assets: PathBuf,
+    legacy_assets: bool,
     sources: PathBuf,
     imports: PathBuf,
     socket: PathBuf,
@@ -128,9 +130,14 @@ async fn boundary(State(state): State<Arc<Gateway>>, req: Request, next: Next) -
     } else {
         next.run(req).await
     };
+    let csp = if state.legacy_assets {
+        LEGACY_CSP
+    } else {
+        WORKSPACE_CSP
+    };
     for (key, value) in [
         (header::CACHE_CONTROL, "no-store"),
-        (header::CONTENT_SECURITY_POLICY, CSP),
+        (header::CONTENT_SECURITY_POLICY, csp),
         (header::REFERRER_POLICY, "no-referrer"),
         (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
         (
@@ -393,16 +400,51 @@ async fn export(State(state): State<Arc<Gateway>>, body: BodyJson<PdfRequest>) -
     }
 }
 
-async fn assets(State(state): State<Arc<Gateway>>, uri: axum::http::Uri) -> Response {
-    let (file, mime) = match uri.path() {
-        "/" => ("index.html", "text/html; charset=utf-8"),
-        "/app.css" => ("app.css", "text/css; charset=utf-8"),
-        "/run.js" => ("run.js", "text/javascript"),
-        "/privacyguard_pdf_app.js" => ("privacyguard_pdf_app.js", "text/javascript"),
-        "/privacyguard_pdf_app_bg.wasm" => ("privacyguard_pdf_app_bg.wasm", "application/wasm"),
-        _ => return StatusCode::NOT_FOUND.into_response(),
+fn asset_file(path: &str, legacy: bool) -> Option<(&str, &'static str)> {
+    if path == "/" {
+        return Some(("index.html", "text/html; charset=utf-8"));
+    }
+    if legacy {
+        return match path {
+            "/app.css" => Some(("app.css", "text/css; charset=utf-8")),
+            "/run.js" => Some(("run.js", "text/javascript")),
+            "/privacyguard_pdf_app.js" => Some(("privacyguard_pdf_app.js", "text/javascript")),
+            "/privacyguard_pdf_app_bg.wasm" => {
+                Some(("privacyguard_pdf_app_bg.wasm", "application/wasm"))
+            }
+            _ => None,
+        };
+    }
+    if path == "/assets/privacyguard.svg" {
+        return Some(("assets/privacyguard.svg", "image/svg+xml"));
+    }
+    let (stem, extension) = path.strip_prefix("/assets/")?.rsplit_once('.')?;
+    if stem.is_empty()
+        || stem.starts_with('.')
+        || !stem
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.'))
+    {
+        return None;
+    }
+    let mime = match extension {
+        "css" => "text/css; charset=utf-8",
+        "js" | "mjs" => "text/javascript",
+        _ => return None,
     };
-    match std::fs::read(state.assets.join(file)) {
+    Some((path.strip_prefix('/')?, mime))
+}
+
+async fn assets(State(state): State<Arc<Gateway>>, uri: axum::http::Uri) -> Response {
+    let Some((file, mime)) = asset_file(uri.path(), state.legacy_assets) else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let path = state.assets.join(file);
+    // Only serve regular files at their expected paths, never symlink targets.
+    if !path.is_file() || !path.canonicalize().is_ok_and(|resolved| resolved == path) {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    match std::fs::read(path) {
         Ok(bytes) => ([(header::CONTENT_TYPE, mime)], Body::from(bytes)).into_response(),
         Err(_) => StatusCode::NOT_FOUND.into_response(),
     }
@@ -411,7 +453,7 @@ async fn assets(State(state): State<Arc<Gateway>>, uri: axum::http::Uri) -> Resp
 #[tokio::main]
 async fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
-    let usage = "Usage: local SOCKET WEB_DIST NEW_TOKEN_FILE [PDF_DIR]";
+    let usage = "Usage: local SOCKET ASSETS_DIR NEW_TOKEN_FILE [PDF_DIR]";
     let [socket, assets_path, token_path, sources @ ..] = args.as_slice() else {
         return Err(usage.into());
     };
@@ -420,7 +462,27 @@ async fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
         [directory] => PathBuf::from(directory),
         _ => return Err(usage.into()),
     };
-    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await?;
+    let assets_dir = Path::new(assets_path)
+        .canonicalize()
+        .map_err(|_| "Build the browser assets first (./build.sh).")?;
+    let legacy_assets = assets_dir.join("privacyguard_pdf_app_bg.wasm").is_file();
+    if !assets_dir.join("index.html").is_file()
+        || (!legacy_assets && !assets_dir.join("assets").is_dir())
+    {
+        return Err("Build the browser assets first (./build.sh).".into());
+    }
+    // Browser storage is scoped to the origin, including the port.
+    let port = if legacy_assets {
+        0
+    } else if let Some(port) = std::env::var_os("PRIVACYGUARD_WEB_PORT") {
+        port.to_str()
+            .and_then(|port| port.parse::<u16>().ok())
+            .filter(|port| *port != 0)
+            .ok_or("PRIVACYGUARD_WEB_PORT must be between 1 and 65535.")?
+    } else {
+        18765
+    };
+    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, port)).await?;
     let random_token = || format!("{}{}", Uuid::new_v4().simple(), Uuid::new_v4().simple());
     let state = Arc::new(Gateway {
         authority: listener.local_addr()?.to_string(),
@@ -432,12 +494,10 @@ async fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
             .parent()
             .unwrap_or(Path::new(""))
             .join("pdf-imports"),
-        assets: assets_path.into(),
+        assets: assets_dir,
+        legacy_assets,
         sources,
     });
-    if !state.assets.join("privacyguard_pdf_app_bg.wasm").is_file() {
-        return Err("Build the WASM assets first.".into());
-    }
     let mut token = std::fs::OpenOptions::new()
         .create_new(true)
         .mode(0o600)

@@ -1,0 +1,3 @@
+- Vorname: Lina [auto]
+- E-Mail: lina.beispiel@example.test [ask]
+- IBAN [never]

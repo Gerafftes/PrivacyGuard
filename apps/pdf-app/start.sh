@@ -33,6 +33,11 @@ else
     unset PRIVACYGUARD_MODEL_PORT PRIVACYGUARD_MODEL_PROMPT PRIVACYGUARD_VAULT_FILE
 fi
 cd "$(dirname "$0")"
+web_dist=${PRIVACYGUARD_WEB_DIST:-../workspace/dist}
+if [ ! -x target/debug/local ] || [ ! -f "$web_dist/index.html" ]; then
+    echo "Build the browser assets and gateway first (./build.sh)." >&2
+    exit 1
+fi
 pilot_runtime=$(mktemp -d /tmp/pg-pdf-app.XXXXXX)
 
 cleanup() {
@@ -79,6 +84,6 @@ pilot_pid=$!
 while [ ! -S "$pilot_runtime/operator.sock" ] && kill -0 "$pilot_pid" 2>/dev/null; do sleep 1; done
 test -S "$pilot_runtime/operator.sock"
 printf 'Zugangscode-Datei %s\n' "$pilot_runtime/browser-token"
-target/debug/local "$pilot_runtime/operator.sock" web-dist "$pilot_runtime/browser-token" fixtures &
+target/debug/local "$pilot_runtime/operator.sock" "$web_dist" "$pilot_runtime/browser-token" fixtures &
 gateway_pid=$!
 wait "$gateway_pid"
