@@ -95,6 +95,6 @@ The lifts use the scores and counts before rounding. Windows 181 and Windows 199
 
 The same fine-tuned S1 model went from **3.78 GB in BF16** to **1.27 GB in Q4_K_M**, a **66.2% smaller** GGUF. Both versions returned byte-identical raw replies on two offline D2 cases, one form and one redaction. [Offline S1 comparison](docs/guides/offline-s1-demo.md)
 
-Redaction errors count the exact text, type, and occurrence of each span. The warning comparison counts an unreadable flag as no warning. [Model and testing work](https://github.com/Gerafftes/PrivacyGuard/issues/2)
+Redaction errors count the exact text, type, and occurrence of each span. The warning comparison counts an unreadable flag as no warning.
 
 The recorded 0.8B trainer runs took 66.51 s on Windows WSL2 with an RTX 4070 SUPER and 225.83 s on Distil.
