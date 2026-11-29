@@ -104,19 +104,15 @@ fn approved_skipped_and_mixed_adjust_only_their_exact_fields() {
 }
 
 #[test]
-fn adapter_never_overwrites_original_or_existing_target() {
-    let owner = tempfile::tempdir().unwrap();
-    let source = owner.path().join("source.pdf");
-    let output = owner.path().join("output.pdf");
-    std::fs::write(&source, FORM).unwrap();
-    let layout = pdf::inspect_form(&source).unwrap();
+fn form_fill_requires_the_bound_blank_original() {
+    let original = pdf::inspect_form_bytes(FORM).unwrap();
     let values = BTreeMap::from([("vorname".to_owned(), "Martin".to_owned())]);
-    pdf::fill_form(&source, &output, &layout.sha256, &values).unwrap();
-    let verified = std::fs::read(&output).unwrap();
-    assert!(pdf::fill_form(&source, &output, &layout.sha256, &values).is_err());
-    assert!(pdf::fill_form(&source, &source, &layout.sha256, &values).is_err());
-    assert_eq!(std::fs::read(source).unwrap(), FORM);
-    assert_eq!(std::fs::read(output).unwrap(), verified);
+    let output = pdf::fill_form_bytes(FORM, &original.sha256, &values).unwrap();
+    let filled = pdf::inspect_form_bytes(&output).unwrap();
+
+    assert_ne!(filled.sha256, original.sha256);
+    assert!(pdf::fill_form_bytes(FORM, &filled.sha256, &values).is_err());
+    assert!(pdf::fill_form_bytes(&output, &filled.sha256, &values).is_err());
 }
 
 #[test]

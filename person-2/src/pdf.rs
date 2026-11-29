@@ -1,8 +1,5 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
-use std::fs;
-use std::io::Write;
-use std::path::Path;
 
 use lopdf::{Dictionary, Document, Object, ObjectId, decode_text_string};
 use mupdf::pdf::{
@@ -299,10 +296,6 @@ fn text_layout(pdf: &PdfDocument, data: &[u8]) -> Result<(TextDocument, Vec<Opti
 
 pub fn inspect_text_bytes(data: &[u8]) -> Result<TextDocument> {
     Ok(text_layout(&open(data)?, data)?.0)
-}
-
-pub fn inspect_text(source: &Path) -> Result<TextDocument> {
-    inspect_text_bytes(&fs::read(source)?)
 }
 
 fn write_pdf(pdf: &PdfDocument) -> Result<Vec<u8>> {
@@ -637,10 +630,6 @@ pub fn inspect_form_bytes(data: &[u8]) -> Result<FormDocument> {
     })
 }
 
-pub fn inspect_form(source: &Path) -> Result<FormDocument> {
-    inspect_form_bytes(&fs::read(source)?)
-}
-
 pub fn fill_form_bytes(
     data: &[u8],
     sha256: &str,
@@ -731,44 +720,4 @@ pub fn fill_form_bytes(
         }
     }
     Ok(bytes)
-}
-
-fn write_new(source: &Path, original: &[u8], target: &Path, bytes: &[u8]) -> Result<()> {
-    let parent = target
-        .parent()
-        .filter(|p| !p.as_os_str().is_empty())
-        .unwrap_or(Path::new("."));
-    let mut stage = tempfile::NamedTempFile::new_in(parent)?;
-    stage.write_all(bytes)?;
-    stage.as_file().sync_all()?;
-    if fs::read(source)? != original {
-        return Err(review("Original changed during export."));
-    }
-    stage.persist_noclobber(target)?;
-    Ok(())
-}
-
-pub fn redact(source: &Path, target: &Path, sha256: &str, spans: &[Span]) -> Result<()> {
-    let original = fs::read(source)?;
-    write_new(
-        source,
-        &original,
-        target,
-        &redact_bytes(&original, sha256, spans)?,
-    )
-}
-
-pub fn fill_form(
-    source: &Path,
-    target: &Path,
-    sha256: &str,
-    values: &BTreeMap<String, String>,
-) -> Result<()> {
-    let original = fs::read(source)?;
-    write_new(
-        source,
-        &original,
-        target,
-        &fill_form_bytes(&original, sha256, values)?,
-    )
 }
