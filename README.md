@@ -41,18 +41,31 @@ Choose a text PDF or an empty AcroForm in the browser. Register it for a local m
 
 ### Homebrew installation
 
-The Apple Silicon preview runs the browser text demo. Install it with Homebrew, then download and verify the local S1 model.
+Use an Apple Silicon Mac with macOS 14 or later and [Homebrew](https://brew.sh/). This preview runs the earlier browser text demo.
 
-```sh
-pg_tap=gerafftes/privacyguard
-pg=$pg_tap/privacyguard
+1. Install the preview.
 
-brew install --cask "$pg" &&
-privacyguard setup &&
-privacyguard start
-```
+   ```sh
+   brew install --cask gerafftes/privacyguard/privacyguard
+   ```
 
-The installed preview passed the two synthetic offline cases. The local PDF app above covers PDF import and MCP. [Preview release](https://github.com/Gerafftes/homebrew-privacyguard/releases/tag/v0.1.0-preview.1) · [Offline test report](https://github.com/Gerafftes/homebrew-privacyguard/blob/main/OFFLINE-TEST.md)
+2. Download and verify the S1 model (about 1.3 GB).
+
+   ```sh
+   privacyguard setup
+   ```
+
+3. Start PrivacyGuard.
+
+   ```sh
+   privacyguard start
+   ```
+
+4. Open the local URL printed in Terminal. Try the example form or rental agreement.
+
+The installed preview passed both synthetic offline cases. For PDF import and MCP, see the [local PDF app](apps/pdf-app/README.md).
+
+[Preview release](https://github.com/Gerafftes/homebrew-privacyguard/releases/tag/v0.1.0-preview.1) · [Offline test report](https://github.com/Gerafftes/homebrew-privacyguard/blob/main/OFFLINE-TEST.md)
 
 ## Browser and MCP
 
