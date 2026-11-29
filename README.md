@@ -5,7 +5,7 @@ PrivacyGuard helps fill forms and redact personal data from pasted text in a loc
 ## Install on macOS 14 or newer
 
 ```sh
-brew install gerafftes/privacyguard/privacyguard
+brew install --cask gerafftes/privacyguard/privacyguard
 privacyguard setup
 privacyguard start
 ```
