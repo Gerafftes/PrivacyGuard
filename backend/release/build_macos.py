@@ -108,6 +108,12 @@ end
 '''
 
 
+def release_metadata(info):
+    info.uid = info.gid = 0
+    info.uname = info.gname = ""
+    return info
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--tag", required=True, help="GitHub release tag, for example v0.1.0")
@@ -136,7 +142,7 @@ def main():
     archive = args.out / asset
     with tarfile.open(archive, "x:gz", dereference=True) as package:
         for name, source in sorted(members.items()):
-            package.add(source, arcname=f"privacyguard/{name}", recursive=False)
+            package.add(source, arcname=f"privacyguard/{name}", recursive=False, filter=release_metadata)
     with archive.open("rb") as stream:
         digest = hashlib.file_digest(stream, "sha256").hexdigest()
     (args.out / "SHA256SUMS").write_text(f"{digest}  {asset}\n", encoding="ascii")

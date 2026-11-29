@@ -12,6 +12,10 @@ output=${2:?Provide a new output directory.}
 stage=$(mktemp -d "${TMPDIR:-/tmp}/privacyguard-product.XXXXXX")
 trap 'rm -rf -- "$stage"' EXIT
 
+# Use portable source paths in the native executables.
+cargo_dir=${CARGO_HOME:-$HOME/.cargo}
+export CARGO_ENCODED_RUSTFLAGS="--remap-path-prefix=$PWD=."$'\x1f'"--remap-path-prefix=$cargo_dir=cargo-home"
+
 cargo build --release --locked --manifest-path backend/Cargo.toml --bins
 cargo build --release --locked --manifest-path apps/pdf-app/Cargo.toml --bin local
 npm --prefix apps/workspace ci --no-audit --no-fund
