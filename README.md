@@ -10,7 +10,9 @@
   <a href="#models"><img src="https://img.shields.io/badge/Model-S1%20GGUF-6554A4" alt="S1 GGUF model"></a>
 </p>
 
-[Workflow diagram](docs/demo/README.md)
+<p align="center">
+  <a href="docs/demo/README.md">Workflow diagram</a>
+</p>
 
 ## Getting started
 
