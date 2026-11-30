@@ -33,6 +33,8 @@ Der Produkt-Einstiegspunkt startet die fertige Modellanbindung und die Bedienzug
 
 Aus dem PrivacyGuard-Checkout auf Apple Silicon bauen. Der Build verwendet den Rust-Vertragsprüfer unter `vendor/privacyguard-contract/`.
 
+Der separate Archiv-Builder benötigt `backend/release/demo-fixtures.json` im Checkout. Die Fixture stammt aus dem gepinnten [Quellarchiv `privacyguard-0.1.0-corresponding-source.tar.gz` des Releases `v0.1.0`](https://github.com/Gerafftes/PrivacyGuard/releases/download/v0.1.0/privacyguard-0.1.0-corresponding-source.tar.gz) mit SHA-256 `151e15aa1a9f30d2ee7c981ca4b0481b27786da90575d238aaf67faf78db4a0e`. Im Archiv liegt sie unter `privacyguard-0.1.0-source/backend/release/demo-fixtures.json`.
+
 ```sh
 mkdir -p backend/local/cargo
 CARGO_HOME="$PWD/backend/local/cargo" cargo build --release --locked \
@@ -50,7 +52,7 @@ Den Tag durch die tatsächliche Release-Version ersetzen. Der Builder erzeugt dr
 | `SHA256SUMS` | Prüfsumme für das Release-Archiv |
 | `Formula/privacyguard.rb` im Ausgabeverzeichnis | Installationsrezept für dieses separat gebaute Archiv |
 
-Die erzeugte Formel enthält Download-URL und Prüfsumme des Archivs. Die öffentliche Homebrew-Formel baut aus dem passenden Quellarchiv. Für die Veröffentlichung den [Homebrew-Workflow](../../.github/workflows/homebrew-smoke.yml) in `Gerafftes/PrivacyGuard` ausführen. `build` baut und testet das Paket, `pour` installiert das veröffentlichte Paket auf einem frischen Apple-Silicon-Runner. [GitHub Releases](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases)
+Die erzeugte Formel enthält Download-URL und Prüfsumme des separaten Archivs. Das öffentliche Bottle wird über die Formel im Repository aus dem gepinnten Quellarchiv gebaut. Für die Veröffentlichung den [Homebrew-Workflow](../../.github/workflows/homebrew-smoke.yml) in `Gerafftes/PrivacyGuard` ausführen. `build` baut und testet das Paket, `pour` installiert das veröffentlichte Paket auf einem frischen Apple-Silicon-Runner. [GitHub Releases](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases)
 
 ## Heute lokal prüfen
 

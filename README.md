@@ -53,7 +53,7 @@ If you installed PrivacyGuard from the former tap or used the cask, [switch to t
 
 ### Windows installation (WSL2)
 
-Use Windows 11 x64 with Ubuntu 24.04 on WSL2. You need access to this private GitHub repository.
+Use Windows 11 x64 with Ubuntu 24.04 on WSL2.
 
 1. Download `privacyguard-windows-wsl2-test.zip` and `SHA256SUMS`. In Ubuntu, run `cd ~ && explorer.exe .` and copy both files into the folder that opens. [Windows test release](https://github.com/Gerafftes/PrivacyGuard/releases/tag/windows-wsl2-test.1)
 

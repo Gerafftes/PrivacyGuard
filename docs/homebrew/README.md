@@ -4,7 +4,7 @@ PrivacyGuard runs a local browser app for redacting text PDFs and filling AcroFo
 
 ## Install on an Apple Silicon Mac
 
-Requires Homebrew 7 or later on an Apple Silicon Mac. The Homebrew bottle is built from the published sources and includes the pinned inference runtime. Compatible Macs install that bottle directly.
+Requires Homebrew 7 or later. The prebuilt bottle supports Apple Silicon Macs running macOS 15 or later. It is built from the published sources and includes the pinned inference runtime.
 
 ```sh
 brew tap gerafftes/privacyguard https://github.com/Gerafftes/PrivacyGuard.git
@@ -35,4 +35,4 @@ The upgrade to `0.1.0_1` changes the model download URLs and reuses verified mod
 
 [Release archive, SHA-256 and AGPL corresponding source](https://github.com/Gerafftes/PrivacyGuard/releases/tag/v0.1.0)
 
-The release bundles [llama.cpp b11669](https://github.com/ggml-org/llama.cpp/releases/tag/b11669). The S1 model derives from [Qwen3.5-2B](https://huggingface.co/Qwen/Qwen3.5-2B) under Apache 2.0. Documents and model inference stay local. The [earlier text preview checks](OFFLINE-TEST.md) cover the separate 0.1.0 preview.
+The release bundles [llama.cpp b11669](https://github.com/ggml-org/llama.cpp/releases/tag/b11669). The S1 model derives from [Qwen3.5-2B](https://huggingface.co/Qwen/Qwen3.5-2B) under Apache 2.0. Documents and model inference stay local. See the [offline checks for the `v0.1.0-preview.1` text-preview cask](OFFLINE-TEST.md).
